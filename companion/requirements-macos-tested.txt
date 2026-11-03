@@ -1,0 +1,13 @@
+cffi==2.1.1
+cryptography==46.0.7
+mss==10.2.0
+pillow==12.3.0
+pycparser==3.12
+pynput==1.8.2
+pyobjc-core==13.0
+pyobjc-framework-ApplicationServices==13.0
+pyobjc-framework-Cocoa==13.0
+pyobjc-framework-CoreText==13.0
+pyobjc-framework-Quartz==13.0
+pyperclip==1.11.0
+six==1.17.0

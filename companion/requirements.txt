@@ -1,0 +1,7 @@
+cryptography>=43,<47
+mss>=10,<11
+Pillow>=11,<13
+pynput>=1.8,<2
+pyperclip>=1.9,<2
+qrcode>=8.2,<9
+zeroconf>=0.151,<0.154
