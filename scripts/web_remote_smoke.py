@@ -13,8 +13,8 @@ parser.add_argument('--browser',choices=['webkit','chromium'],default='webkit')
 args=parser.parse_args()
 class Demo(Desktop):
  def __init__(self):super().__init__(demo=True);self.history=[]
- def command(self,cmd):
-  result=super().command(cmd);self.history.append(dict(cmd));return result
+ def command(self,cmd,**kwargs):
+  result=super().command(cmd,**kwargs);self.history.append(dict(cmd));return result
 
 def start(context,path,port=0):
  auth=Pairing(code='314159',trust=TrustStore(path));desktop=Demo()
@@ -40,6 +40,11 @@ with tempfile.TemporaryDirectory(prefix='computer-web-smoke-') as directory:
   try:
    page.goto(url);page.locator('#code').fill('314159');page.get_by_role('button',name='Pair with computer').click()
    page.locator('#controls').wait_for(state='visible')
+   assert page.evaluate('inputReady'), 'Persistent input stream did not authenticate'
+   page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+   page.wait_for_timeout(5500)
+   assert page.evaluate('Boolean(token)&&inputReady'), 'Background idle ended the controlling session'
+   page.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
    page.locator('#pointer-settings').click()
    page.locator('#pointer-speed').fill('2')
    assert page.locator('#pointer-speed-value').inner_text()=='2.0×'

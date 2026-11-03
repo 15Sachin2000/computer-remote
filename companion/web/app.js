@@ -3,6 +3,51 @@ const $=id=>document.getElementById(id);
 let token='',info={},permissions={},saved=null,tab='remote',previewOn=false,frameBusy=false,frameURL=null,typingBefore='';
 let generation=0,connecting=false;
 let queue=[],sending=false,pending=null,raf=0,buttons=new Set(),heartbeat=null,apps=[];
+let inputSocket=null,inputReady=false,inputId=0;
+const inputWaiting=new Map();
+let inputWatchdog=0;
+function armInputWatchdog(){
+ clearTimeout(inputWatchdog);inputWatchdog=0;
+ if(inputWaiting.size)inputWatchdog=setTimeout(()=>{
+  // Background tabs suspend timers; let queued socket messages run on return.
+  if(document.hidden){armInputWatchdog();return;}
+  status('Input connection stopped responding');disconnect();
+ },30000);
+}
+function closeInput(){
+ inputReady=false;const old=inputSocket;inputSocket=null;
+ if(old)old.close();
+ clearTimeout(inputWatchdog);inputWatchdog=0;
+ inputWaiting.clear();
+}
+async function openInput(credential){
+ closeInput();
+ return new Promise(resolve=>{
+  const socket=new WebSocket(`wss://${location.host}/input`);inputSocket=socket;
+  const timeout=setTimeout(()=>{if(inputSocket===socket)closeInput();resolve(false);},3000);
+  socket.onopen=()=>socket.send(JSON.stringify({token:credential}));
+  socket.onmessage=event=>{
+   if(inputSocket!==socket)return;
+   const message=JSON.parse(event.data);
+   if(message.ready){clearTimeout(timeout);inputReady=true;resolve(true);return;}
+   inputWaiting.delete(message.id);armInputWatchdog();
+   if(message.error){status(message.error);if(message.status===403)disconnect();}
+   else if(message.result?.message)status(message.result.message);
+  };
+  socket.onclose=socket.onerror=()=>{
+   clearTimeout(timeout);resolve(false);
+   if(inputSocket===socket){const wasReady=inputReady;closeInput();if(wasReady&&token)disconnect();}
+  };
+ });
+}
+function streamCommand(command){
+ if(!inputReady||!inputSocket)return false;
+ if(inputWaiting.size>=64||inputSocket.bufferedAmount>65536){disconnect();throw Error('Input connection is too slow. Reconnect.');}
+ const id=++inputId;
+ const wasEmpty=inputWaiting.size===0;inputWaiting.set(id,true);
+ if(wasEmpty)armInputWatchdog();
+ inputSocket.send(JSON.stringify({id,command}));return true;
+}
 const storageKey='computer_remote_trust_v1';
 try{saved=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
 const speedKey='computer_remote_speeds_v1';
@@ -35,8 +80,26 @@ function enqueue(command){
  drain();
 }
 async function drain(){
- if(sending)return;sending=true;
- try{while(queue.length&&token){const command=queue.shift(),active=token;try{const result=await api('/command',command,active);if(token===active){if(result.permissions)permissions=result.permissions;if(result.message)status(result.message);}}catch(e){if(e.status===403&&token===active)await disconnect();if(token===active||!token)status(e.message);}}}finally{sending=false;}
+ if(sending)return;
+ sending=true;
+ try{
+  while(queue.length&&token){
+   const active=token;
+   // Preserve order while a slow command occupies the stream. Pending touch
+   // samples remain coalesced in the bounded queue until ACKs free a slot.
+   while(inputReady&&(inputWaiting.size>=64||inputSocket.bufferedAmount>65536)&&token===active)
+    await new Promise(resolve=>setTimeout(resolve,10));
+   if(token!==active)break;
+   const command=queue.shift();
+   try{
+    const result=streamCommand(command)?{}:await api('/command',command,active);
+    if(token===active){if(result.permissions)permissions=result.permissions;if(result.message)status(result.message);}
+   }catch(e){
+    if(e.status===403&&token===active)await disconnect();
+    if(token===active||!token)status(e.message);
+   }
+  }
+ }finally{sending=false;}
 }
 function flush(){if(raf)cancelAnimationFrame(raf);raf=0;const command=pending;pending=null;if(command)enqueue(command);}
 function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;const command=pending;pending=null;if(command){enqueue(command);schedule();}});}
@@ -61,12 +124,14 @@ async function connect(path,body){
   if(epoch!==generation){closeSession(issued);return;}
   const details=await api('/info',undefined,issued);
   if(epoch!==generation){closeSession(issued);return;}
+  await openInput(issued);
+  if(epoch!==generation){closeInput();closeSession(issued);return;}
   token=issued;info=details;permissions=info.permissions||{};
   if(result.remember){saved={...result.remember,name:info.name};try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch{status('Connected, but this browser could not remember the computer.');}}
   $('pairing').hidden=true;$('controls').hidden=false;$('navigation').hidden=false;$('disconnect').hidden=false;
   $('display').replaceChildren(...(info.displays||[]).map(d=>{const o=document.createElement('option');o.value=d.id;o.textContent=`${d.name} · ${d.width} × ${d.height}`;return o;}));
   status(`Connected to ${info.name}`);switchTab('remote');
-  clearInterval(heartbeat);heartbeat=setInterval(()=>{if(!document.hidden)send({type:'heartbeat',buttons:[...buttons]});},1000);
+  clearInterval(heartbeat);heartbeat=setInterval(()=>{if(!document.hidden){send({type:'heartbeat',buttons:[...buttons]});api('/status').then(result=>{if(token===issued)permissions=result.permissions;}).catch(()=>{});}},1000);
  }catch(e){if(epoch===generation)status(e.message);closeSession(issued);}
  finally{if(epoch===generation)connectionBusy(false);}
 }
@@ -86,7 +151,7 @@ function disconnectedUI(){
  $('pairing').hidden=false;$('controls').hidden=true;$('navigation').hidden=true;$('disconnect').hidden=true;renderSaved();
 }
 async function disconnect(){
- generation++;connectionBusy(false);release();const old=token;token='';queue=[];
+ generation++;connectionBusy(false);release();closeInput();const old=token;token='';queue=[];
  disconnectedUI();status('Disconnected');await closeSession(old);
 }
 $('disconnect').onclick=disconnect;
@@ -134,19 +199,37 @@ function renderApps(){const q=$('app-search').value.toLocaleLowerCase();const fi
 $('app-search').oninput=renderApps;$('refresh-apps').onclick=()=>loadApps(true);
 $('preview-toggle').onclick=()=>{previewOn=!previewOn;$('preview-toggle').textContent=previewOn?'Hide preview':'Enable preview';$('large-preview').hidden=!previewOn;$('display').hidden=!previewOn;$('preview').hidden=!previewOn;if(previewOn){if(!permissions.screen){send({type:'permission_help',feature:'screen'});status('Enable optional Screen Recording on your Mac for preview.');}frame();}};
 let previewDrag=false;
-function previewPoint(e){const image=$('preview'),r=image.getBoundingClientRect();const scale=Math.min(r.width/image.naturalWidth,r.height/image.naturalHeight);const w=image.naturalWidth*scale,h=image.naturalHeight*scale,x=(e.clientX-r.left-(r.width-w)/2)/w,y=(e.clientY-r.top-(r.height-h)/2)/h;if(!w||!h||x<0||x>1||y<0||y>1)return null;return {type:'absolute',display:Number($('display').value),x,y};}
+function previewPoint(e){const image=$('preview'),r=image.getBoundingClientRect();const display=info.displays?.find(d=>d.id===Number($('display').value));const iw=display?.width||image.naturalWidth,ih=display?.height||image.naturalHeight;const scale=Math.min(r.width/iw,r.height/ih);const w=iw*scale,h=ih*scale,x=(e.clientX-r.left-(r.width-w)/2)/w,y=(e.clientY-r.top-(r.height-h)/2)/h;if(!w||!h||x<0||x>1||y<0||y>1)return null;return {type:'absolute',display:Number($('display').value),x,y};}
 $('preview').onpointerdown=e=>{const point=previewPoint(e);if(!point)return;e.preventDefault();$('preview').setPointerCapture(e.pointerId);previewDrag=true;send(point);button('down');};
 $('preview').onpointermove=e=>{if(previewDrag){const point=previewPoint(e);if(point)send(point);}};
 for(const kind of ['pointerup','pointercancel'])$('preview').addEventListener(kind,()=>{if(previewDrag)button('up');previewDrag=false;});
 async function frame(){
  if(frameBusy||!previewOn||!token)return;
  if(tab!=='remote'||document.hidden||!permissions.screen){setTimeout(frame,500);return;}
- frameBusy=true;const active=token,selected=$('display').value;
- try{const response=await fetch(`/frame?display=${$('display').value}&width=${[800,1280,1600][previewQuality]}&quality=${previewQuality===0?50:65}`,{headers:{Authorization:'Bearer '+active},cache:'no-store',redirect:'error'});if(!response.ok)throw Error((await response.json()).error);const url=URL.createObjectURL(await response.blob());if(previewOn&&token===active&&$('display').value===selected){if(frameURL)URL.revokeObjectURL(frameURL);frameURL=url;$('preview').src=url;}else URL.revokeObjectURL(url);}catch(e){status(e.message);}finally{frameBusy=false;if(previewOn&&token)setTimeout(frame,previewQuality===0?16:33);}
+ frameBusy=true;
+ const started=performance.now(),interval=1000/(previewQuality===0?60:30);
+ const active=token,selected=$('display').value;
+ let retryDelay=0;
+ try{
+  const response=await fetch(`/frame?display=${selected}&width=${[800,1280,1600][previewQuality]}&quality=${previewQuality===0?50:65}`,{
+   headers:{Authorization:'Bearer '+active},cache:'no-store',redirect:'error'
+  });
+  if(!response.ok)throw Error((await response.json()).error);
+  const url=URL.createObjectURL(await response.blob());
+  if(previewOn&&token===active&&$('display').value===selected){
+   if(frameURL)URL.revokeObjectURL(frameURL);
+   frameURL=url;$('preview').src=url;
+  }else URL.revokeObjectURL(url);
+ }catch(e){
+  status(e.message);retryDelay=500;
+ }finally{
+  frameBusy=false;
+  if(previewOn&&token)setTimeout(frame,Math.max(retryDelay,interval-(performance.now()-started)));
+ }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
 window.addEventListener('pagehide',()=>{
- generation++;connectionBusy(false);const old=token;token='';cancelPad();buttons.clear();pending=null;queue=[];
+ generation++;connectionBusy(false);closeInput();const old=token;token='';cancelPad();buttons.clear();pending=null;queue=[];
  if(raf)cancelAnimationFrame(raf);raf=0;previewDrag=false;disconnectedUI();closeSession(old);
 });
 window.addEventListener('pageshow',()=>{if(!token){disconnectedUI();status(saved?'Tap Connect to use your remembered computer.':'Enter the pairing code shown by the computer.');}});

@@ -28,3 +28,5 @@ connections.log*
 .idea/
 .cxx/
 .externalNativeBuild/
+
+.kotlin/

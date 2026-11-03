@@ -160,6 +160,9 @@ def make_handler(auth, desktop):
                     name='index.html' if path in {'/web','/web/'} else path.rsplit('/',1)[1]
                     types={'index.html':'text/html; charset=utf-8','app.js':'text/javascript; charset=utf-8','app.css':'text/css; charset=utf-8','manifest.json':'application/manifest+json'}
                     return self.respond(200,(Path(__file__).parent/'web'/name).read_bytes(),types[name])
+                if self.command == 'GET' and path == '/input':
+                    from companion.input_stream import serve_input
+                    return serve_input(self, auth, desktop)
                 if self.command == 'GET' and path == '/health':
                     return self.respond(200, {'name': 'Computer Remote', 'version': 1})
                 body = {}
@@ -190,6 +193,9 @@ def make_handler(auth, desktop):
                     return self.respond(200, {'name': socket.gethostname(), 'platform': desktop.system,
                                               'demo': desktop.demo, 'displays': desktop.displays(refresh=True),
                                               'permissions': desktop.permissions()})
+                if self.command == 'GET' and path == '/status':
+                    desktop.displays()  # Refresh geometry away from the input stream.
+                    return self.respond(200, {'permissions': desktop.permissions()})
                 if self.command == 'GET' and path == '/apps':
                     return self.respond(200, {'apps': desktop.list_apps(parse_qs(parsed.query).get('refresh', ['0'])[0]=='1')})
                 if self.command == 'GET' and path == '/frame':
