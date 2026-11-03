@@ -1,4 +1,4 @@
-# Remote Mouse / Sofa Remote permission investigation
+# Remote Mouse / Computer Remote permission investigation
 
 Date: 2026-11-02. Read-only inspection; no app patching, permission toggling,
 injection, or resets performed during this comparison.
@@ -24,13 +24,13 @@ capture of the relevant System Settings window.
   `permission.accessibility.instruction`, and `permission.accessibility.enabled`.
   The instruction tells the user to open Accessibility and enable Remote Mouse.
 - Current System Settings lists Remote Mouse under Device Control and Data Access.
-  Its toggle was OFF at capture time. Sofa Remote was also OFF after the previously
+  Its toggle was OFF at capture time. Computer Remote was also OFF after the previously
   documented app-specific reset. No claim is made that Remote Mouse can control
   this Mac while its toggle is off; its input was not tested in this state.
 - Remote Mouse is Apple signed, team QNU8X25WW9, with a certificate/team/bundle-based
-  designated requirement. Sofa Remote's current internal build is ad-hoc signed,
+  designated requirement. Computer Remote's current internal build is ad-hoc signed,
   with a designated requirement based on its current binary cdhash.
-- Earlier tccd logs explicitly rejected Sofa Remote's saved requirement for the
+- Earlier tccd logs explicitly rejected Computer Remote's saved requirement for the
   previous build against the current hash. This explains the repeated-consent
   failure in our packaging; it does not establish that permissions are unnecessary.
 
@@ -39,12 +39,12 @@ trace of Remote Mouse's permission function or a decompilation of its implementa
 
 ## Feature distinction
 
-Accessibility is needed for Sofa Remote's mouse/keyboard input, matching Remote
-Mouse's documented requirement. Screen Recording is needed for Sofa Remote's
-additional live desktop preview. Sofa's input path checks input permission
+Accessibility is needed for Computer Remote's mouse/keyboard input, matching Remote
+Mouse's documented requirement. Screen Recording is needed for Computer Remote's
+additional live desktop preview. Computer Remote's input path checks input permission
 independently of screen permission: a denied preview must not block allowed input.
 Automation may be requested for AppleScript power actions; it is not required by
-Sofa's direct mouse/keyboard API path. No Full Disk Access is requested.
+Computer Remote's direct mouse/keyboard API path. No Full Disk Access is requested.
 
 ## REA
 
@@ -65,12 +65,12 @@ permission and signing evidence above; no claim is made that REA ran this analys
   Accessibility after connecting and Automation when needed.
 - https://developer.apple.com/library/archive/technotes/tn2206/_index.html — designated
   requirements identify apps and recognize updates. Signing alone does not grant
-  privacy permission. Future Sofa builds need a consistent signing identity, rather
+  privacy permission. Future Computer Remote builds need a consistent signing identity, rather
   than repeated ad-hoc hashes, to address update-related consent failures.
 
 ## Next action
 
-Keep the installed Sofa binary unchanged during consent verification. After user
+Keep the installed Computer Remote binary unchanged during consent verification. After user
 approval, test that installed process through `scripts/verify_installed_mac.py`.
 Before distributing frequent updates, implement a consistent signing workflow with
 an appropriate signing identity. Do not weaken the designated requirement or remove

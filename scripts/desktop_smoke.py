@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QApplication
 from companion.gui import Window
 
 app = QApplication([])
-app.setOrganizationName('SofaRemoteTest')
-app.setApplicationName('Sofa Remote Verification')
+app.setOrganizationName('ComputerRemoteTest')
+app.setApplicationName('Computer Remote Verification')
 QSettings().setValue('permission_setup_shown', True)
 window = Window()
 try:
@@ -53,7 +53,7 @@ try:
         reset.assert_not_called()
     with patch('companion.permission_setup.QMessageBox.question', return_value=QMessageBox.Yes), patch('companion.permission_setup.subprocess.run', return_value=SimpleNamespace(returncode=0)) as reset:
         dialog.repair_approval()
-        assert reset.call_args.args[0] == ['/usr/bin/tccutil', 'reset', 'Accessibility', 'dev.sofaremote.desktop']
+        assert reset.call_args.args[0] == ['/usr/bin/tccutil', 'reset', 'Accessibility', 'dev.computerremote.desktop']
         assert requested == ['input']
     dialog.bundle = bundle
     window.request_input = original_request

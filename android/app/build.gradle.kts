@@ -5,14 +5,14 @@ plugins {
 android {
     useLibrary("android.test.runner")
     useLibrary("android.test.base")
-    namespace = "dev.sofaremote"
+    namespace = "dev.computerremote"
     compileSdk = 35
     defaultConfig {
-        applicationId = "dev.sofaremote"
+        applicationId = "dev.computerremote"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.9.0-internal"
+        versionCode = 12
+        versionName = "0.9.1-internal"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
     compileOptions {

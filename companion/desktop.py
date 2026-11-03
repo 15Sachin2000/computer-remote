@@ -8,7 +8,7 @@ import time
 from PIL import Image, ImageDraw
 from companion.core import absolute_position
 from companion.app_catalog import AppCatalog
-from companion.native_controls import PixelScroll, change_brightness
+from companion.native_controls import PixelScroll, PointerMover, change_brightness
 from companion.media_control import foreground, resolve_profile, media_shortcut
 
 
@@ -24,7 +24,14 @@ class Desktop:
         self.events = 0
         self.permission_help = None
         self.pixel_scroll = PixelScroll(self.system)
+        self.pointer = PointerMover(lambda: self.mouse.position, self.place_pointer, self.bounds)
         self.app_catalog = AppCatalog(self.system,demo)
+        # Display geometry is enumerated at most every few seconds, never per pointer event.
+        self.display_lock = threading.Lock()
+        self.display_cache = None
+        self.display_checked = 0.0
+        self.display_generation = 0
+        self.capture_local = threading.local()
         if not demo:
             if self.system not in {'Darwin', 'Windows'}:
                 raise RuntimeError('This companion currently supports macOS and Windows.')
@@ -51,18 +58,47 @@ class Desktop:
     def permissions(self):
         return {'input': self.input_allowed(), 'screen': self.screen_allowed()}
 
-    def displays(self):
+    def displays(self, refresh=False):
         if self.demo:
             return [{'id': 1, 'left': 0, 'top': 0, 'width': 1440, 'height': 900, 'name': 'Demo display'}]
-        import mss
-        with mss.mss() as capture:
-            return [dict(m, id=i, name=f'Display {i}') for i, m in enumerate(capture.monitors[1:], 1)]
+        with self.display_lock:
+            now = time.monotonic()
+            if refresh or self.display_cache is None or now - self.display_checked > 5:
+                import mss
+                with mss.mss() as capture:
+                    monitors = [dict(m, id=i, name=f'Display {i}') for i, m in enumerate(capture.monitors[1:], 1)]
+                if monitors != self.display_cache:
+                    self.display_generation += 1
+                self.display_cache, self.display_checked = monitors, now
+            return [dict(m) for m in self.display_cache]
 
     def monitor(self, display):
         monitors = self.displays()
         if not 1 <= display <= len(monitors):
             raise ValueError('Display is no longer available')
         return monitors[display - 1]
+
+    def bounds(self):
+        # Only the cached geometry: the pointer path must never enumerate displays.
+        with self.display_lock:
+            monitors = self.display_cache
+        if not monitors:
+            return None
+        return (min(m['left'] for m in monitors), min(m['top'] for m in monitors),
+                max(m['left'] + m['width'] for m in monitors), max(m['top'] + m['height'] for m in monitors))
+
+    def place_pointer(self, x, y):
+        self.mouse.position = (x, y)
+
+    def capture(self):
+        # One capture context per worker thread, rebuilt only when displays change.
+        import mss
+        local = self.capture_local
+        if getattr(local, 'generation', None) != self.display_generation:
+            if getattr(local, 'context', None) is not None:
+                local.context.close()
+            local.context, local.generation = mss.mss(), self.display_generation
+        return local.context
 
     def frame(self, display=1, width=1280, quality=65):
         monitor = self.monitor(display)
@@ -77,13 +113,11 @@ class Desktop:
             draw.text((130, 540), self.last_command[:65], fill='#70eed0', font_size=28)
             draw.text((130, 680), time.strftime('%H:%M:%S'), fill='#b0c4dd', font_size=32)
         else:
-            import mss
             if not self.screen_allowed():
                 raise RuntimeError('Screen preview needs permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Screen Recording and reopen the app.')
-            with mss.mss() as capture:
-                shot = capture.grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')})
-                image = Image.frombytes('RGB', shot.size, shot.bgra, 'raw', 'BGRX')
-        image.thumbnail((width, width * 2))
+            shot = self.capture().grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')})
+            image = Image.frombytes('RGB', shot.size, shot.bgra, 'raw', 'BGRX')
+        image.thumbnail((width, width * 2), Image.Resampling.BILINEAR)
         output = io.BytesIO()
         image.save(output, format='JPEG', quality=quality)
         return output.getvalue()
@@ -163,9 +197,10 @@ class Desktop:
             if kind not in {'clipboard_get', 'clipboard_set'} and not self.input_allowed():
                 raise RuntimeError('Mouse and keyboard need permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Accessibility for this copy of Computer Remote.')
             if kind == 'move':
-                self.mouse.move(cmd['dx'], cmd['dy'])
+                self.pointer.move(cmd['dx'], cmd['dy'])
             elif kind == 'absolute':
                 self.mouse.position = absolute_position(self.monitor(cmd.get('display', 1)), cmd['x'], cmd['y'])
+                self.pointer.reset()
             elif kind == 'button':
                 button = getattr(self.Button, cmd['button'])
                 if cmd['state'] == 'down':

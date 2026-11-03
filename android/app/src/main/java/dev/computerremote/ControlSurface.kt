@@ -1,9 +1,10 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.content.Context
 import android.graphics.*
 import android.os.Handler
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import org.json.JSONObject
@@ -33,7 +34,10 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
     private var active = false
     private val handler = Handler(Looper.getMainLooper())
     private val longPress = Runnable {
-        if (active && !moved && !multi && !preview) { dragging = true; button("down"); invalidate() }
+        if (active && !moved && !multi && !preview) {
+            dragging = true; button("down"); invalidate()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)  // Felt confirmation that drag started.
+        }
     }
 
     init {
@@ -118,7 +122,10 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(longPress)
                 if (dragging) button("up")
-                else if (active && !moved && event.actionMasked == MotionEvent.ACTION_UP) button("click", if (multi) "right" else "left")
+                else if (active && !moved && event.actionMasked == MotionEvent.ACTION_UP) {
+                    button("click", if (multi) "right" else "left")
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
                 dragging = false; active = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 invalidate()

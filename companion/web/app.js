@@ -92,7 +92,7 @@ async function disconnect(){
 $('disconnect').onclick=disconnect;
 function switchTab(next){release();tab=next;document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!==tab);document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.tab===tab));if(tab==='apps')loadApps();}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
-document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{clearTyping();send({type:'key',key:b.dataset.key});});
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{if($('live').checked)clearTyping();send({type:'key',key:b.dataset.key});});
 document.querySelectorAll('[data-click]').forEach(b=>b.onclick=()=>button('click',b.dataset.click));
 document.querySelectorAll('[data-media]').forEach(b=>b.onclick=()=>send({type:'media',action:b.dataset.media,profile:$('profile').value}));
 document.querySelectorAll('[data-brightness]').forEach(b=>b.onclick=async()=>{try{status((await api('/command',{type:'brightness',direction:b.dataset.brightness})).message);}catch(e){status(e.message);}});
@@ -103,7 +103,7 @@ function centroid(){const values=[...touches.values()];return {x:values.reduce((
 function cancelPad(){clearTimeout(longTimer);longTimer=null;touches.clear();start=last=null;moved=multi=drag=false;}
 $('pad').addEventListener('pointerdown',e=>{
  e.preventDefault();$('pad').setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(touches.size===1){start=last=centroid();moved=multi=drag=false;longTimer=setTimeout(()=>{if(touches.size===1&&!moved){drag=true;button('down');}},450);}
+ if(touches.size===1){start=last=centroid();moved=multi=drag=false;longTimer=setTimeout(()=>{if(touches.size===1&&!moved){drag=true;button('down');try{navigator.vibrate?.(15);}catch{}}},450);}
  else{clearTimeout(longTimer);multi=true;if(drag){button('up');drag=false;}last=centroid();}
 });
 $('pad').addEventListener('pointermove',e=>{
@@ -124,7 +124,9 @@ $('clear-text').onclick=clearTyping;$('live').onchange=clearTyping;
 $('send-text').onclick=()=>{if($('live').checked){status('Live typing already sends each edit. Turn it off to send a whole message.');return;}send({type:'text',text:$('typing').value});clearTyping();};
 $('typing').addEventListener('input',()=>{
  const next=$('typing').value;
- if($('live').checked){const a=Array.from(typingBefore),b=Array.from(next);let prefix=0,suffix=0;while(prefix<a.length&&prefix<b.length&&a[prefix]===b[prefix])prefix++;while(suffix<a.length-prefix&&suffix<b.length-prefix&&a[a.length-1-suffix]===b[b.length-1-suffix])suffix++;if(typingBefore!==next)send({type:'text_edit',left:suffix,delete:a.length-prefix-suffix,text:b.slice(prefix,b.length-suffix).join(''),right:suffix});}
+ if($('live').checked){const a=Array.from(typingBefore),b=Array.from(next);let prefix=0,suffix=0;while(prefix<a.length&&prefix<b.length&&a[prefix]===b[prefix])prefix++;while(suffix<a.length-prefix&&suffix<b.length-prefix&&a[a.length-1-suffix]===b[b.length-1-suffix])suffix++;if(typingBefore!==next)send({type:'text_edit',left:suffix,delete:a.length-prefix-suffix,text:b.slice(prefix,b.length-suffix).join(''),right:suffix});
+  // Enter at the end sends the message on the computer; start the next one from an empty field.
+  if(next.length===typingBefore.length+1&&next.endsWith('\n')&&next.startsWith(typingBefore)){clearTyping();return;}}
  typingBefore=next;
 });
 async function loadApps(refresh=false){try{status('Loading computer apps…');apps=(await api(refresh?'/apps?refresh=1':'/apps')).apps;renderApps();status('Computer apps ready');}catch(e){status(e.message);}}

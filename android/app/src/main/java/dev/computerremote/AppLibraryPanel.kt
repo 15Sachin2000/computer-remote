@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.text.Editable
 import android.text.TextWatcher

@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.test.InstrumentationTestCase
 import android.test.InstrumentationTestRunner
@@ -26,7 +26,7 @@ class PerformanceTests : InstrumentationTestCase() {
             if (i >= 5) samples.add((System.nanoTime() - start) / 1e6)
         }
         samples.sort()
-        Log.i("SofaPerformance", "Command RTT ms median=${samples[samples.size / 2]} p95=${samples[(samples.size * .95).toInt()]}")
+        Log.i("ComputerRemotePerformance", "Command RTT ms median=${samples[samples.size / 2]} p95=${samples[(samples.size * .95).toInt()]}")
         api.json("/disconnect", JSONObject())
     }
 }

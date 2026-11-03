@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -28,16 +28,17 @@ class ControlTests : InstrumentationTestCase() {
 
     fun testQrPayloadRequiresLocalPairingSchemeAndValidatedFields() {
         val pin = "a1".repeat(32).uppercase()
-        val parsed = PairingQr.parse("sofaremote://pair?host=192.168.1.12%3A8765&code=314159&fingerprint=$pin")
+        val parsed = PairingQr.parse("computerremote://pair?host=192.168.1.12%3A8765&code=314159&fingerprint=$pin")
         assertEquals("192.168.1.12:8765", parsed.address)
         assertEquals("314159", parsed.code)
         assertEquals(pin, parsed.fingerprint)
+        assertEquals(parsed, PairingQr.parse("sofaremote://pair?host=192.168.1.12%3A8765&code=314159&fingerprint=$pin"))
         for (value in listOf(
             "https://pair?host=192.168.1.12:8765&code=314159&fingerprint=$pin",
-            "sofaremote://pair?host=192.168.1.12&code=31415&fingerprint=$pin",
-            "sofaremote://pair?host=192.168.1.12&code=314159&fingerprint=bad",
-            "sofaremote://other?host=192.168.1.12&code=314159&fingerprint=$pin",
-            "sofaremote://pair?host=attacker.example/path&code=314159&fingerprint=$pin"
+            "computerremote://pair?host=192.168.1.12&code=31415&fingerprint=$pin",
+            "computerremote://pair?host=192.168.1.12&code=314159&fingerprint=bad",
+            "computerremote://other?host=192.168.1.12&code=314159&fingerprint=$pin",
+            "computerremote://pair?host=attacker.example/path&code=314159&fingerprint=$pin"
         )) {
             var rejected = false
             try { PairingQr.parse(value) } catch (_: IllegalArgumentException) { rejected = true }

@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.ScanOptions

@@ -168,4 +168,4 @@ def pairing_uri(host, port, code, fingerprint):
     if not isinstance(host, str) or not host or any(c in host for c in '/?#@') or not 1 <= int(port) <= 65535:
         raise ValueError('Invalid address')
     query = urllib.parse.urlencode({'host': f'{host}:{int(port)}', 'code': code, 'fingerprint': fingerprint.upper()})
-    return f'sofaremote://pair?{query}'
+    return f'computerremote://pair?{query}'

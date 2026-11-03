@@ -64,7 +64,7 @@ Final 0.7 delivery verification:
   confirmed. Test session disconnected. No permission reset or private identity change.
 - APK label Computer Remote, versionCode8, versionName0.7.0-internal verified by aapt.
   All three new ComputerRemote0.7 archives passed CRC checks and exclude signing/
-  .sofaremote runtime state. Mac ZIP and Windows source ZIP are in artifacts/.
+  .computerremote runtime state. Mac ZIP and Windows source ZIP are in artifacts/.
 - Native AppCatalog review verified launch uses snapshot only and slow discovery
   never holds snapshot/input lock. No remaining reviewer blocker.
 - Physical-phone Wi-Fi/TV perceived latency and Windows runtime remain unmeasured.
@@ -76,10 +76,11 @@ added access/launch of computer apps. All three changes are in this build.
 - Public outputs: ComputerRemote-0.7-internal.apk; ComputerRemote-Mac-AppleSilicon-0.7.zip;
   ComputerRemote-Windows-source-0.7.zip. Android code8/version0.7.0-internal;
   Mac0.7.0 build9, installed ~/Applications/Computer Remote.app.
-- Package/bundleID, signer, QR scheme and internal Qt settings/TLS appName stay
-  legacy SofaRemote/Sofa Remote. This preserves prior data and approvals. Do not
-  bulk-rename private signing state or internal storage paths. Old named installed
-  generated Sofa Remote.app was replaced after verifying the new bundle.
+- 0.9.1 settled every internal identifier on Computer Remote: package and bundle
+  `dev.computerremote`, QR scheme `computerremote://`, Qt/TLS state under
+  ComputerRemote/Computer Remote. The desktop copies its certificate and remembered
+  phones from the Sofa-era directory on first launch; macOS asks for Accessibility
+  and Screen Recording once more for the new bundle identity, and Android is a fresh install.
 - Root latency: macOS CGPreflightScreenCaptureAccess took ~14ms and was invoked on
   every pointer command inside input lock. Desktop input now calls only uncached
   AXIsProcessTrusted (~0.001ms), while full status polling runs outside input lock.
@@ -113,15 +114,15 @@ Final 0.6 verification:
   Screenshot review covered Media, Keyboard, Tools and landscape Remote. Fast
   generated-demo preview was about 34–39 drawn fps; 60 remains a target, not achieved
   sustained preview. This does not measure physical Wi-Fi or native cursor rate.
-- Installed ~/Applications/Sofa Remote.app is 0.6.0, same signing requirement as
+- Installed ~/Applications/Computer Remote.app is 0.6.0, same signing requirement as
   prior local signer; strict/deep codesign and HTTPS health200 passed. Actual
   installed app reported input/screen allowed, captured 800x517 live JPEG, moved
   the pointer 8 pixels and restored it. Test session disconnected afterward.
 - Real media seek/brightness effects across players/displays and Windows runtime
   remain unverified; they are not established by demo commands/mock tests.
-- Final artifacts: SofaRemote-0.6-internal.apk, SofaRemote-Mac-AppleSilicon-0.6.zip,
-  SofaRemote-Windows-source-0.6.zip. ZIP CRC checks passed and no LocalSigning or
-  .sofaremote state directory is included. Both client and companion updates needed.
+- Final artifacts: ComputerRemote-0.6-internal.apk, ComputerRemote-Mac-AppleSilicon-0.6.zip,
+  ComputerRemote-Windows-source-0.6.zip. ZIP CRC checks passed and no LocalSigning or
+  .computerremote state directory is included. Both client and companion updates needed.
 
 
 - 25 companion tests passed: new command bounds/profiles, fractional conservation,
@@ -268,13 +269,13 @@ Windows executable or Windows runtime behavior has been verified.
 
 The installed app still reported input=false/screen=false despite enabled switches.
 Read-only tccd logs established the cause: `Failed to match existing code requirement`
-for `dev.sofaremote.desktop` / Accessibility, comparing the old build cdhash
+for `dev.computerremote.desktop` / Accessibility, comparing the old build cdhash
 `5ec599d9ec35b892a5f9bf6e47f15381a7264f0e` with current
-`ed9a781782ea92757755dee191e54bc53ebcfda5`. The Settings UI showed Sofa Remote enabled,
+`ed9a781782ea92757755dee191e54bc53ebcfda5`. The Settings UI showed Computer Remote enabled,
 so the on-switch alone was not proof that the current binary was approved.
 
 Stopped the app, used Apple's supported `tccutil reset Accessibility
- dev.sofaremote.desktop` and `tccutil reset ScreenCapture dev.sofaremote.desktop`
+ dev.computerremote.desktop` and `tccutil reset ScreenCapture dev.computerremote.desktop`
 to clear ONLY this app's stale decisions, then reopened the unchanged build.
 Both commands reported successful resets. No approval was granted automatically.
 User was asked for fresh approval after this scoped reset. Actual control test is

@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.view.Choreographer
 import org.json.JSONObject

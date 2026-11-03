@@ -77,6 +77,15 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertIn('Help → Grant Access', json.loads(data)['error'])
 
+    def test_unexpected_failures_do_not_leak_internal_details(self):
+        def broken(cmd): raise OSError('/Users/private/secret/path')
+        self.desktop.command=broken
+        self.pair()
+        status,data=self.request('/command',{'type':'release'})
+        self.assertEqual(status,503)
+        self.assertNotIn(b'/Users/private',data)
+        self.assertIn('companion',json.loads(data)['error'])
+
     def test_remembered_resume_and_forget_routes(self):
         status,data=self.request('/pair',{'code':'314159','device':'Test phone','remember':True})
         self.assertEqual(status,200)

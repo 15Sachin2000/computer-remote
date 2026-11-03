@@ -11,7 +11,7 @@ from companion.server import RemoteServer,certificate,make_handler
 
 desktop=Desktop();desktop.mouse=Mock()
 input_gate=desktop.input_allowed
-with tempfile.TemporaryDirectory(prefix='sofa-pointer-bench-') as directory:
+with tempfile.TemporaryDirectory(prefix='computer-remote-pointer-bench-') as directory:
     cert,key,_=certificate(Path(directory))
     server_context=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);server_context.load_cert_chain(cert,key)
     auth=Pairing(code='314159')

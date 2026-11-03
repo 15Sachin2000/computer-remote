@@ -17,9 +17,9 @@ old_rotation = adb('shell', 'settings', 'get', 'system', 'user_rotation').decode
 try:
     adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
     adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
-    adb('shell', 'pm', 'grant', 'dev.sofaremote', 'android.permission.CAMERA')
-    adb('shell', 'am', 'force-stop', 'dev.sofaremote')
-    adb('shell', 'am', 'start', '-n', 'dev.sofaremote/.MainActivity')
+    adb('shell', 'pm', 'grant', 'dev.computerremote', 'android.permission.CAMERA')
+    adb('shell', 'am', 'force-stop', 'dev.computerremote')
+    adb('shell', 'am', 'start', '-n', 'dev.computerremote/.MainActivity')
     time.sleep(1)
     adb('shell', 'uiautomator', 'dump', '/sdcard/scanner.xml')
     tree = ET.fromstring(adb('shell', 'cat', '/sdcard/scanner.xml'))

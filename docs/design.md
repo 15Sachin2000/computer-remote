@@ -1,4 +1,4 @@
-# Sofa Remote — internal build
+# Computer Remote — internal build
 
 Android phone controls a Mac or Windows computer connected to a TV over HDMI.
 Same LAN only; no cloud account or subscription. Kotlin native Android app,

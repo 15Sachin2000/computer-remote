@@ -2,6 +2,7 @@
 import io
 import os
 import platform
+import shutil
 import socket
 import ssl
 import subprocess
@@ -85,6 +86,7 @@ class Window(QMainWindow):
             QPushButton:hover {background:#2c4660;} QLabel {padding:2px;}''')
         try:
             state = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
+            migrate_state(state)
             cert, key, self.fingerprint = certificate(state)
             self.auth = Pairing(trust=TrustStore(state/'trusted_devices.json')); self.desktop = Desktop()
             self.desktop.permission_help = self.permission_help_requested.emit
@@ -234,12 +236,24 @@ class Window(QMainWindow):
         event.accept()
 
 
+def migrate_state(state):
+    """Carry the certificate and remembered phones over from the Sofa Remote-era directory once."""
+    if (state / 'cert.pem').exists():
+        return
+    legacy = Path(str(state).replace('ComputerRemote', 'SofaRemote').replace('Computer Remote', 'Sofa Remote'))
+    if legacy == state or not (legacy / 'cert.pem').exists():
+        return
+    state.mkdir(parents=True, exist_ok=True)
+    for name in ('cert.pem', 'key.pem', 'trusted_devices.json'):
+        if (legacy / name).exists() and not (state / name).exists():
+            shutil.copy2(legacy / name, state / name)
+
+
 def main():
     app = QApplication(sys.argv)
-    # Keep existing settings and TLS certificates in their established directory.
-    app.setApplicationName('Sofa Remote')
+    app.setApplicationName('Computer Remote')
     app.setApplicationDisplayName('Computer Remote')
-    app.setOrganizationName('SofaRemote')
+    app.setOrganizationName('ComputerRemote')
     window = Window(); window.show()
     sys.exit(app.exec())
 

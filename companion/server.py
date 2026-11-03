@@ -75,7 +75,7 @@ def certificate(directory):
     cert_path, key_path = directory / 'cert.pem', directory / 'key.pem'
     if not cert_path.exists() or not key_path.exists():
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Sofa Remote')])
+        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, 'Computer Remote')])
         now = datetime.datetime.now(datetime.timezone.utc)
         cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
                 .public_key(key.public_key()).serial_number(x509.random_serial_number())
@@ -172,7 +172,7 @@ def make_handler(auth, desktop):
                     raise PermissionError('Pair with the desktop companion first.')
                 if self.command == 'GET' and path == '/info':
                     return self.respond(200, {'name': socket.gethostname(), 'platform': desktop.system,
-                                              'demo': desktop.demo, 'displays': desktop.displays(),
+                                              'demo': desktop.demo, 'displays': desktop.displays(refresh=True),
                                               'permissions': desktop.permissions()})
                 if self.command == 'GET' and path == '/apps':
                     return self.respond(200, {'apps': desktop.list_apps(parse_qs(parsed.query).get('refresh', ['0'])[0]=='1')})
@@ -195,8 +195,11 @@ def make_handler(auth, desktop):
                 self.respond(400, {'error': str(exc)})
             except (BrokenPipeError, ConnectionResetError, TimeoutError):
                 self.close_connection = True
-            except Exception as exc:
+            except RuntimeError as exc:
+                # Deliberate user guidance, such as which Mac permission to grant.
                 self.respond(503, {'error': str(exc)[:500]})
+            except Exception:
+                self.respond(503, {'error': 'The computer could not complete that request. Check the companion window.'})
 
         do_GET = request
         do_POST = request
@@ -208,7 +211,7 @@ def main():
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--demo', action='store_true', help='Generated preview; never sends host input')
-    parser.add_argument('--state-dir', type=Path, default=Path('.sofaremote'))
+    parser.add_argument('--state-dir', type=Path, default=Path('.computerremote'))
     args = parser.parse_args()
     cert, key, fingerprint = certificate(args.state_dir)
     auth, desktop = Pairing(trust=TrustStore(args.state_dir/'trusted_devices.json')), Desktop(args.demo)

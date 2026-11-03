@@ -17,7 +17,7 @@ from PIL import Image
 parser = argparse.ArgumentParser()
 parser.add_argument('--code', required=True)
 args = parser.parse_args()
-certificate = Path.home() / 'Library/Application Support/SofaRemote/Sofa Remote/cert.pem'
+certificate = Path.home() / 'Library/Application Support/ComputerRemote/Computer Remote/cert.pem'
 context = ssl.create_default_context(cafile=str(certificate))
 context.check_hostname = False  # Trust this exact local companion certificate.
 headers = {'Content-Type': 'application/json'}
