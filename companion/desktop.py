@@ -141,8 +141,8 @@ class Desktop:
                     self.display_cache, self.display_checked = monitors, time.monotonic()
         return [dict(m) for m in self.display_cache]
 
-    def monitor(self, display):
-        monitors = self.displays()
+    def monitor(self, display, cached=False):
+        monitors = self.display_cache if cached and self.display_cache else self.displays()
         if not 1 <= display <= len(monitors):
             raise ValueError('Display is no longer available')
         return monitors[display - 1]
@@ -175,7 +175,9 @@ class Desktop:
                 raise RuntimeError('Screen preview needs permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Screen Recording and reopen the app.')
             shot = self.capture.grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')}, self.display_generation)
             image = Image.frombytes('RGB', shot.size, shot.bgra, 'raw', 'BGRX')
-        image.thumbnail((width, width * 2), Image.Resampling.BILINEAR)
+        # Fast preview favors lower resize cost; sharp modes retain their filter.
+        image.thumbnail((width, width * 2), Image.Resampling.BILINEAR,
+                        reducing_gap=1.0 if width <= 800 and quality <= 50 else 2.0)
         output = io.BytesIO()
         image.save(output, format='JPEG', quality=quality)
         return output.getvalue()
@@ -206,7 +208,7 @@ class Desktop:
     def list_apps(self, refresh=False):
         return self.app_catalog.list_apps(refresh)
 
-    def command(self, cmd):
+    def command(self, cmd, fast_heartbeat=False):
         if cmd['type']=='launch_app':
             if not self.input_allowed():
                 raise RuntimeError('Enable Accessibility before launching apps remotely.')
@@ -225,7 +227,7 @@ class Desktop:
                     self.permission_help(cmd.get('feature', 'input'))
             # Screen preflight can take an entire display frame. Status polling
             # must never hold the lock used to dispatch native pointer events.
-            return {'permissions': self.permissions()}
+            return {} if fast_heartbeat and kind == 'heartbeat' else {'permissions': self.permissions()}
         # Platform brightness can block for seconds; it must not stop pointer,
         # heartbeat or release requests from another connection.
         if cmd['type'] == 'brightness':
@@ -243,7 +245,7 @@ class Desktop:
             if not self.input_allowed():
                 raise RuntimeError('Enable Accessibility before controlling this computer.')
             if kind == 'absolute':
-                monitor = self.monitor(cmd.get('display', 1))
+                monitor = self.monitor(cmd.get('display', 1), cached=True)
             elif cmd['action'] in {'seek_forward', 'seek_backward', 'fullscreen', 'play_pause'}:
                 state = foreground(self.system)
         with self.lock:

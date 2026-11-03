@@ -28,7 +28,9 @@ These are captures from the implemented browser UI, not design mockups. The Medi
 
 ## How it works
 
-The desktop companion runs an HTTPS server on port **8765**. The native app or browser pairs with a short-lived code and sends authenticated commands. The companion translates those commands into operating-system mouse, keyboard and media actions. Preview requests return JPEG frames separately from input commands.
+The desktop companion runs an HTTPS server on port **8765**. The native app or browser pairs with a short-lived code and sends authenticated commands. The companion translates those commands into operating-system mouse, keyboard and media actions. Preview requests return JPEG frames separately from input commands. Current clients use an ordered WebSocket input stream on the same encrypted port, with HTTP compatibility for older companions. Permission polling runs separately from input.
+
+See [performance measurements and test scope](docs/performance-improvements.md) for the browser before/after results and reproduction commands.
 
 Native Android verifies the desktop certificate using the SHA-256 fingerprint from pairing. The browser uses its own certificate trust decision; an internal self-signed certificate produces a first-use warning. Pairing codes expire after ten minutes, sessions after twelve hours, and restarting the companion ends sessions. One controlling session is supported at a time.
 

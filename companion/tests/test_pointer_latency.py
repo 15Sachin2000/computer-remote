@@ -151,7 +151,7 @@ class PointerLatencyTests(unittest.TestCase):
         d=Desktop(demo=True);d.demo=False;d.system='Darwin';d.mouse=Mock();d.mouse.position=(0,0)
         d.chord=Mock();d.input_allowed=lambda:True
         entered=threading.Event();finish=threading.Event();moved=threading.Event();errors=[]
-        def lookup(*args):
+        def lookup(*args, **kwargs):
             entered.set();finish.wait(2)
             return {'left':0,'top':0,'width':200,'height':100} if kind=='absolute' else {'app':'YouTube','editable':False}
         def run(command):

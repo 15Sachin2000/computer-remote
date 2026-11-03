@@ -5,3 +5,4 @@ pynput>=1.8,<2
 pyperclip>=1.9,<2
 qrcode>=8.2,<9
 zeroconf>=0.151,<0.154
+wsproto>=1.2,<2

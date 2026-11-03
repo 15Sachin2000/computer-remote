@@ -1,11 +1,45 @@
-# Input and preview latency improvements
+# Performance improvements and measurements
 
-Branch: `perf/input-preview-latency`, based on merged PR #1.
+Branch: `perf/input-preview-latency`. Baseline: merged PR #1 (`fa9d638`, source identical to `107ea32`).
 
-The browser preview now subtracts fetch time from its 60/30 Hz target interval instead of sleeping an additional 16/33 ms after each frame. An 18 ms request therefore schedules the next request immediately; previously it waited another 16 ms. This removes a scheduling limit, but does not promise displayed 60 FPS. Failures retry after 500 ms to avoid a hot error loop.
+## Results
 
-Desktop absolute-position geometry lookup and media foreground detection now run outside the input dispatch lock. Accessibility is checked again before input is sent. Regression tests hold each lookup pending and confirm a concurrent relative movement can finish before the lookup is released. Previously both tests failed.
+| Metric | Baseline | Improved | Change |
+|---|---:|---:|---:|
+| Browser completed preview requests/sec | 25.99 | 55.78 | +114.6% |
+| Ordered 60-command browser burst, ms | 52.40 | 11.50 | 78.1% less time |
 
-Validation: 52 companion unit tests; deterministic Node preview pacing checks covering fast, slow and failed requests; Chromium and WebKit browser smoke tests. One repeated WebKit smoke run failed its preview release check; a subsequent retry passed. Physical-device FPS/latency and Windows runtime have not been measured for this batch.
+These are medians across three runs per revision. Each run measured five command bursts and five seconds of preview after warmup. Chromium ran locally at a 390×844 mobile viewport against the real TLS server and real Mac screen capture at 800 px/quality 50. Mouse output was mocked, so no real cursor movements occurred. No screen images were stored. These are completed request rates and burst completion times, not measured physical-phone touch latency or compositor-presented FPS. Individual improved preview runs ranged from 54.98 to 58.59 requests/sec.
 
-Remaining work: separate slow status queries from the ordered input queue without weakening held-button safety; persistent ordered input transport; capture/encode/render profiling. A client's own absolute command still waits for its geometry lookup, although concurrent pointer commands no longer wait on the input lock.
+The earlier sequential server-only frame benchmark was noisy (roughly 17–23 ms) and did not demonstrate a dependable large capture throughput gain. The browser gain comes mainly from removing its extra post-download delay. In an isolated resize experiment, changing the fast-mode reduction setting lowered median resize time from 6.24 to 3.63 ms; fast-mode images may be slightly softer. Balanced and Sharp modes retain their previous filtering.
+
+## Changes
+
+- Browser preview scheduling accounts for elapsed request time; failures back off for 500 ms.
+- Browser and Android use ordered WebSocket input on the same TLS port. Authentication is sent inside the encrypted stream, never in a URL. Android retains certificate pinning. Initial stream setup can fall back to HTTP for older companions. An established failed stream is never replayed through HTTP.
+- Bounded outstanding-command windows, acknowledgements, session revocation checks and disconnect cleanup prevent indefinite input backlogs. Drag/button order is retained.
+- Permission polling and periodic display refresh run on a separate HTTP connection. Ordered stream heartbeats reconcile buttons without screen-permission probes.
+- Geometry lookup and foreground-player detection occur outside the pointer dispatch lock. Preview absolute movement uses cached display geometry.
+- Fast preview uses cheaper image reduction before final resizing.
+- Browser preview touch mapping uses stable display geometry while image resources are replaced. This fixes a reproduced zero-image-dimensions case behind intermittent WebKit drag failures.
+
+## Validation and reproduction
+
+**Passed:** 56 companion tests, 24 Android emulator instrumentation tests, Android assemble/lint, Node regression checks, and Chromium/WebKit smoke tests. The first full Gradle instrumentation attempt hit an ADB property-query timeout; direct instrumentation restricted to the app package then passed all 24 tests.
+
+Companion unit/integration tests include stream authentication, revocation, invalid messages, pipelined drag ordering, nonblocking metadata lookups and fast heartbeat behavior. Node regression checks cover pacing, retry backoff and coordinates while the image dimensions are temporarily zero. Chromium and WebKit smoke tests assert that the input stream authenticated, then exercise pairing, controls, preview drag, reconnect and revocation. Android has a pinned-stream emulator integration check plus build/lint checks.
+
+Commands:
+
+```sh
+.venv/bin/python -m unittest discover -s companion/tests -q
+node scripts/test_web_frame_pacing.cjs
+node scripts/test_preview_coordinates.cjs
+.venv/bin/python scripts/web_remote_smoke.py --browser chromium
+.venv/bin/python scripts/web_remote_smoke.py --browser webkit
+.venv/bin/python scripts/benchmark_browser_preview.py "$PWD" improved
+```
+
+For the Android stream integration test, first run `.venv/bin/python scripts/input_stream_fixture.py`. It serves a generated demo desktop on host loopback port 18766; the emulator uses 10.0.2.2. Then run the Android instrumentation tests. The fixture never sends real desktop input.
+
+Physical Android/iPhone Wi-Fi latency and Windows runtime remain unmeasured. Browser validation used desktop Chromium/WebKit with mobile viewport emulation. The APK and companion must both be rebuilt to use the native stream improvements. A steady 60 FPS on every computer/network is not guaranteed. Screen capture still needs its existing optional macOS permission.

@@ -89,8 +89,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val heartbeat = object : Runnable {
         override fun run() {
             if (resumed && api != null) {
-                send(JSONObject().put("type", "heartbeat").put("buttons", JSONArray(desiredButtons.toList())), quiet = true) { result ->
-                    result.optJSONObject("permissions")?.let { updatePermissions(it) }
+                send(JSONObject().put("type", "heartbeat").put("buttons", JSONArray(desiredButtons.toList())), quiet = true)
+                val current=api!!
+                network.execute {
+                    runCatching { current.json("/status") }.getOrNull()?.optJSONObject("permissions")?.let { value ->
+                        runOnUiThread { if(api===current)updatePermissions(value) }
+                    }
                 }
                 handler.postDelayed(this, 1000)
             }
@@ -268,7 +272,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 val paired=client.json("/pair",JSONObject().put("code",code).put("device",android.os.Build.MODEL).put("remember",true))
                 client.token=paired.getString("token")
                 val details = client.json("/info")
-                if(connectionEpoch!=epoch){runCatching{client.json("/disconnect",JSONObject())};return@execute}
+                startInput(client)
+                if(connectionEpoch!=epoch){client.closeInput();runCatching{client.json("/disconnect",JSONObject())};return@execute}
                 paired.optJSONObject("remember")?.let{saved->
                     trusted.save(TrustedComputer(saved.getString("id"),saved.getString("secret"),details.getString("name"),address,fingerprint))
                 }
@@ -286,6 +291,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     }
 
     private fun discardConnection(client:RemoteApi){
+        client.closeInput()
         Thread({runCatching{client.json("/disconnect",JSONObject())}},"remote-disconnect").apply{isDaemon=true;start()}
     }
     private fun resumeComputer(computer:TrustedComputer){
@@ -302,7 +308,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     attempt(found).also{trusted.save(computer.copy(address=found))}
                 }
                 val details=client.json("/info")
-                if(connectionEpoch!=epoch){runCatching{client.json("/disconnect",JSONObject())};return@execute}
+                startInput(client)
+                if(connectionEpoch!=epoch){client.closeInput();runCatching{client.json("/disconnect",JSONObject())};return@execute}
                 runOnUiThread{
                     if(connectionEpoch!=epoch||isFinishing){discardConnection(client);return@runOnUiThread}
                     api=client;info=details;display=1;appsCache=null;previewEnabled=false;fullPreview=false
@@ -609,7 +616,17 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         try {
             commands.submit(current, command) { queued ->
                 if (api !== current) return@submit
-                try { val result = current.json("/command", queued); if (done != null) runOnUiThread { done(result) } }
+                try {
+                    val streamed=current.stream(queued) { result ->
+                        if(result.has("error") || done!=null)runOnUiThread {
+                            if(api===current){
+                                if(result.has("error")){if(!quiet)showError(result.optString("error"))}
+                                else done?.invoke(result)
+                            }
+                        }
+                    }
+                    if(!streamed){val result=current.json("/command",queued);if(done!=null)runOnUiThread{if(api===current)done(result)}}
+                }
                 catch(e:Exception){
                     if(e is RemoteFailure && e.status==403)runOnUiThread{
                         if(api===current){disconnect();showError("Session ended. Tap Connect, or pair again if this phone was revoked.")}
@@ -619,9 +636,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         } catch (_: java.util.concurrent.RejectedExecutionException) { showError("Connection is too slow. Lift your fingers and reconnect.") }
     }
 
+    private fun startInput(client: RemoteApi) {
+        client.openInput { message -> runOnUiThread { if(api===client){disconnect();showError(message)} } }
+    }
+
     private fun disconnect() {
         connectionEpoch++
         val current = api
+        current?.closeInput()
         streaming = false; gyro = false; updateGyro(); handler.removeCallbacks(ticker); handler.removeCallbacks(heartbeat)
         frameInput.clear();frameEpoch++;commands.clear(); desiredButtons.clear(); api = null;appsCache=null
         if (current != null) network.execute { runCatching { current.json("/disconnect", JSONObject()) } }
@@ -687,7 +709,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         connectionEpoch++
         handler.removeCallbacksAndMessages(null)
         api?.let { client -> network.execute { runCatching { client.json("/disconnect", JSONObject()) } } }
-        frameInput.clear();api = null; commands.shutdown(); frames.shutdown(); network.shutdown()
+        frameInput.clear();api?.closeInput();api = null; commands.shutdown(); frames.shutdown(); network.shutdown()
         super.onDestroy()
     }
 }
