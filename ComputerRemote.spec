@@ -11,7 +11,7 @@ collection = COLLECT(exe, a.binaries, a.datas, name='Computer Remote')
 if sys.platform == 'darwin':
     app = BUNDLE(collection, name='Computer Remote.app', bundle_identifier='dev.computerremote.desktop',
         info_plist={'CFBundleDisplayName': 'Computer Remote', 'CFBundleName': 'Computer Remote',
-            'CFBundleShortVersionString': '0.9.1', 'CFBundleVersion': '14',
+            'CFBundleShortVersionString': '0.9.2', 'CFBundleVersion': '15',
             'NSHighResolutionCapable': True,
             'NSLocalNetworkUsageDescription': 'Connect your phone to control this computer over your local Wi-Fi.',
             'NSScreenCaptureUsageDescription': 'Show your computer screen in Computer Remote on your phone.',

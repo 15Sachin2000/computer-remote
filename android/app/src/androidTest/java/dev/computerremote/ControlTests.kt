@@ -124,6 +124,27 @@ class ControlTests : InstrumentationTestCase() {
         assertTrue("A delayed press survived cancellation",events.isEmpty())
     }
 
+    fun testTrackpadPinchSendsZoomWithoutScrollOrClick() {
+        instrumentation.runOnMainSync {
+            val events = mutableListOf<JSONObject>()
+            val surface = ControlSurface(instrumentation.targetContext, false) { events.add(it) }
+            val d = surface.resources.displayMetrics.density
+            touch(surface, MotionEvent.ACTION_DOWN, 100*d, 100*d)
+            val properties = Array(2) { i -> MotionEvent.PointerProperties().apply { id=i; toolType=MotionEvent.TOOL_TYPE_FINGER } }
+            fun two(action: Int, left: Float, right: Float) {
+                val coords = arrayOf(left,right).map { value -> MotionEvent.PointerCoords().apply { x=value*d;y=100*d;pressure=1f;size=1f } }.toTypedArray()
+                val event=MotionEvent.obtain(0,100,action,2,properties,coords,0,0,1f,1f,0,0,0,0)
+                surface.onTouchEvent(event);event.recycle()
+            }
+            two(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),100f,200f)
+            two(MotionEvent.ACTION_MOVE,80f,220f)
+            two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),80f,220f)
+            touch(surface, MotionEvent.ACTION_UP,80*d,100*d)
+            assertTrue(events.any { it.optString("key")=="zoom_in" })
+            assertFalse(events.any { it.optString("type") in listOf("scroll_pixels","button") })
+        }
+    }
+
     private fun touch(surface: ControlSurface, action: Int, x: Float, y: Float) {
         val event = MotionEvent.obtain(0, 100, action, x, y, 0)
         surface.onTouchEvent(event)

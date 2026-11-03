@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val heartbeat = object : Runnable {
         override fun run() {
             if (resumed && api != null) {
-                send(JSONObject().put("type", "heartbeat").put("buttons", JSONArray(desiredButtons.toList())), quiet = true)
+                send(JSONObject().put("type", "heartbeat").put("status", false).put("buttons", JSONArray(desiredButtons.toList())), quiet = true)
                 val current=api!!
                 network.execute {
                     runCatching { current.permissionStatus() }.getOrNull()?.optJSONObject("permissions")?.let { value ->

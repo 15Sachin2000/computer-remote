@@ -231,7 +231,7 @@ class Desktop:
                     self.permission_help(cmd.get('feature', 'input'))
             # Screen preflight can take an entire display frame. Status polling
             # must never hold the lock used to dispatch native pointer events.
-            return {} if fast_heartbeat and kind == 'heartbeat' else {'permissions': self.permissions()}
+            return {} if kind == 'heartbeat' and (fast_heartbeat or cmd.get('status') is False) else {'permissions': self.permissions()}
         # Platform brightness can block for seconds; it must not stop pointer,
         # heartbeat or release requests from another connection.
         if cmd['type'] == 'brightness':
