@@ -66,18 +66,65 @@ class PointerLatencyTests(unittest.TestCase):
             finally:finish.set();thread.join()
         self.assertEqual(d.bounds(),(0,0,200,100))
 
-    def test_capture_context_is_shared_and_closed_when_session_ends(self):
-        d=Desktop(demo=True);d.demo=False;d.system='Darwin';d.mouse=Mock()
-        shot=Mock();shot.size=(2,2);shot.bgra=bytes(16)
-        with patch('mss.mss') as factory,patch('Quartz.CGPreflightScreenCaptureAccess',return_value=True):
-            factory.return_value.__enter__.return_value.monitors=[{'left':0,'top':0,'width':2,'height':2}]*2
-            factory.return_value.grab.return_value=shot
-            for _ in range(3): d.frame(1,2,50)
-            self.assertEqual(factory.call_count,2,'Expected one enumeration plus one shared capture context')
-            d.release()
-            factory.return_value.close.assert_called_once()
-            d.frame(1,2,50)
-            self.assertEqual(factory.call_count,3,'Capture context must be rebuilt after release')
+    def test_one_owner_thread_creates_uses_and_closes_the_capture_context(self):
+        import threading
+        from companion.desktop import CaptureWorker
+        owners=[];contexts=[]
+        class Context:
+            def __init__(self): owners.append(threading.current_thread());self.closed=False;contexts.append(self)
+            def grab(self,region): owners.append(threading.current_thread());return region
+            def close(self): owners.append(threading.current_thread());self.closed=True
+        worker=CaptureWorker(factory=Context,idle=.05)
+        callers=[]
+        def frame(): callers.append(threading.current_thread());return worker.grab({'left':0},1)
+        results=[]
+        threads=[threading.Thread(target=lambda:results.append(frame())) for _ in range(3)]
+        for t in threads: t.start()
+        for t in threads: t.join()
+        self.assertEqual(results,[{'left':0}]*3)
+        self.assertEqual(len(contexts),1,'HTTP workers must share one context, not create their own')
+        self.assertEqual(len(set(owners)),1,'Only the owner thread may touch the context')
+        self.assertFalse(set(owners)&set(callers))
+        time.sleep(.3)
+        self.assertTrue(contexts[0].closed,'Idle capture context must be closed')
+        self.assertIsNone(worker.thread)
+        worker.grab({'left':1},2)
+        self.assertEqual(len(contexts),2,'A later preview starts a fresh context')
+        self.assertEqual(len(set(owners)),2)
+
+    def test_capture_errors_reach_the_caller_and_display_changes_rebuild_context(self):
+        from companion.desktop import CaptureWorker
+        made=[]
+        class Context:
+            def __init__(self): made.append(self);self.closed=False
+            def grab(self,region):
+                if region=='bad': raise OSError('capture failed')
+                return region
+            def close(self): self.closed=True
+        worker=CaptureWorker(factory=Context,idle=1)
+        worker.grab('ok',1)
+        with self.assertRaisesRegex(OSError,'capture failed'): worker.grab('bad',1)
+        worker.grab('ok',2)
+        self.assertEqual(len(made),2);self.assertTrue(made[0].closed);self.assertFalse(made[1].closed)
+
+    def test_release_never_waits_for_a_slow_screen_capture(self):
+        import threading
+        from companion.desktop import CaptureWorker
+        started=threading.Event();finish=threading.Event()
+        class Context:
+            def grab(self,region): started.set();finish.wait(2);return Mock(size=(2,2),bgra=bytes(16))
+            def close(self): pass
+        d=Desktop(demo=True);d.demo=False;d.system='Darwin';d.mouse=Mock();d.mouse.position=(0,0)
+        d.capture=CaptureWorker(factory=Context,idle=.05)
+        d.display_cache=({'left':0,'top':0,'width':2,'height':2,'id':1,'name':'Display 1'},);d.display_checked=time.monotonic()
+        with patch('Quartz.CGPreflightScreenCaptureAccess',return_value=True),patch('HIServices.AXIsProcessTrusted',return_value=True):
+            thread=threading.Thread(target=lambda:d.frame(1,2,50));thread.start()
+            try:
+                self.assertTrue(started.wait(1))
+                began=time.monotonic()
+                d.command({'type':'release'});d.watchdog();d.command({'type':'move','dx':1,'dy':1})
+                self.assertLess(time.monotonic()-began,.1,'Release or pointer input waited for screen capture')
+            finally: finish.set();thread.join()
 
     def test_slow_screen_status_does_not_hold_pointer_lock(self):
         import threading

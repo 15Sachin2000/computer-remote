@@ -1,6 +1,7 @@
 """Desktop integration. Only this module sends operating-system input."""
 import io
 import platform
+import queue
 import subprocess
 import threading
 import time
@@ -10,6 +11,71 @@ from companion.core import absolute_position
 from companion.app_catalog import AppCatalog
 from companion.native_controls import PixelScroll, PointerMover, change_brightness
 from companion.media_control import foreground, resolve_profile, media_shortcut
+
+
+class CaptureWorker:
+    """One thread creates, uses and closes the screen-capture context.
+
+    Windows GDI device contexts belong to the thread that made them, and some
+    mss releases keep them in thread-local storage, so HTTP workers never touch
+    the context directly. The thread exits and frees the context after a short
+    idle, so an ended preview session leaves nothing behind. Pointer and release
+    paths never wait on it.
+    """
+    def __init__(self, factory=None, idle=2.0, timeout=10.0):
+        self.factory, self.idle, self.timeout = factory, idle, timeout
+        self.lock = threading.Lock()
+        self.requests = queue.Queue()
+        self.thread = None
+
+    def grab(self, region, generation):
+        reply = queue.Queue(1)
+        with self.lock:
+            if self.thread is None:
+                self.thread = threading.Thread(target=self.run, name='screen-capture', daemon=True)
+                self.thread.start()
+            self.requests.put((region, generation, reply))
+        try:
+            ok, value = reply.get(timeout=self.timeout)
+        except queue.Empty:
+            raise RuntimeError('Screen capture is not responding. Disable and re-enable preview.') from None
+        if ok:
+            return value
+        raise value
+
+    def run(self):
+        context, current = None, None
+        try:
+            while True:
+                try:
+                    region, generation, reply = self.requests.get(timeout=self.idle)
+                except queue.Empty:
+                    with self.lock:
+                        if not self.requests.empty():
+                            continue
+                        self.thread = None  # Any later request starts a fresh owner thread.
+                        return
+                try:
+                    if context is None or current != generation:
+                        if context is not None:
+                            context.close()
+                            context = None
+                        context, current = self.make(), generation
+                    reply.put((True, context.grab(region)))
+                except Exception as exc:
+                    reply.put((False, exc))
+        finally:
+            if context is not None:
+                context.close()
+            with self.lock:
+                if self.thread is threading.current_thread():
+                    self.thread = None
+
+    def make(self):
+        if self.factory:
+            return self.factory()
+        import mss
+        return mss.mss()
 
 
 class Desktop:
@@ -32,10 +98,7 @@ class Desktop:
         self.display_cache = None
         self.display_checked = 0.0
         self.display_generation = 0
-        # One capture context shared by the frame workers, closed whenever a session ends.
-        self.capture_lock = threading.Lock()
-        self.capture_context = None
-        self.capture_generation = None
+        self.capture = CaptureWorker()
         if not demo:
             if self.system not in {'Darwin', 'Windows'}:
                 raise RuntimeError('This companion currently supports macOS and Windows.')
@@ -95,22 +158,6 @@ class Desktop:
     def place_pointer(self, x, y):
         self.mouse.position = (x, y)
 
-    def grab(self, region):
-        # Rebuilt when displays change; never left behind by an exiting worker thread.
-        import mss
-        with self.capture_lock:
-            if self.capture_context is None or self.capture_generation != self.display_generation:
-                if self.capture_context is not None:
-                    self.capture_context.close()
-                self.capture_context, self.capture_generation = mss.mss(), self.display_generation
-            return self.capture_context.grab(region)
-
-    def close_capture(self):
-        with self.capture_lock:
-            context, self.capture_context = self.capture_context, None
-        if context is not None:
-            context.close()
-
     def frame(self, display=1, width=1280, quality=65):
         monitor = self.monitor(display)
         if self.demo:
@@ -126,7 +173,7 @@ class Desktop:
         else:
             if not self.screen_allowed():
                 raise RuntimeError('Screen preview needs permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Screen Recording and reopen the app.')
-            shot = self.grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')})
+            shot = self.capture.grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')}, self.display_generation)
             image = Image.frombytes('RGB', shot.size, shot.bgra, 'raw', 'BGRX')
         image.thumbnail((width, width * 2), Image.Resampling.BILINEAR)
         output = io.BytesIO()
@@ -139,7 +186,6 @@ class Desktop:
                 for button in list(self.held):
                     self.mouse.release(getattr(self.Button, button))
             self.held.clear()
-        self.close_capture()
 
     def watchdog(self):
         with self.lock:
