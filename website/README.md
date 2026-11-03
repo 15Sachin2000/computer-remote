@@ -1,0 +1,57 @@
+# Computer Remote download and setup portal
+
+Static HTML/CSS hosted on Vercel. The site distributes preview binaries and explains setup. It does not host the desktop service, relay commands or connect directly to private LAN addresses. Phone control remains on the same Wi-Fi through the companion's QR codes.
+
+## Deploy using your Vercel account
+
+From the repository root:
+
+```sh
+npx vercel@latest login
+npx vercel@latest deploy website --prod
+```
+
+During project setup, use `computer-remote` (or another available name) and your personal Vercel account. The checked-in `website/vercel.json` selects the static `public` output directory. No environment variables, build command, database or API server are required.
+
+For GitHub automatic deployments:
+
+1. Open https://vercel.com/new and import the private `15Sachin2000/computer-remote` repository. Grant the Vercel GitHub app access to that repository if it is not listed.
+2. Use **Root Directory: `website`**, **Framework Preset: Other**, no build command, and **Output Directory: `public`**.
+3. Use `main` as the production branch after the website PR is merged. To deploy this branch earlier, select `feat/vercel-download-portal` as the production branch, then change it back after merging.
+4. Deploy. Check the production URL while signed out; the user has authorized the website and these binaries to be public.
+5. Download both files from the deployed site and compare their SHA-256 hashes with `/downloads/checksums.txt`.
+
+The source repository can stay private. The deployed page, screenshot assets and download files are public.
+
+## If this was deployed temporarily
+
+Vercel CLI can deploy without login with:
+
+```sh
+npx vercel@latest deploy website --temporary --yes
+```
+
+The CLI prints a public URL, a private claim URL, and the expiry time. Open the **claim URL** and sign in to your Vercel account before expiry to retain the project. Do not put that link in this repo or on the website. After claiming, log in to the CLI and link this directory to the claimed project before further deployments; alternatively connect the GitHub repository from its Vercel dashboard settings. Confirm the root is `website` and static output is `public`.
+
+Reference: https://vercel.com/docs/deployments/deploy-without-logging-in
+
+## Downloads
+
+Files live directly under `website/public/downloads`, so downloads work without GitHub authentication and without exposing a token. They are intentionally tracked for reproducible static deployment. Refresh these files and regenerate checksums when publishing another version. Never put pairing credentials, runtime state, private signing keys or signing certificates here.
+
+- Mac: rebuilt from merged code for Apple Silicon, locally signed. No Apple Developer ID/notarization or Intel build is supplied.
+- Android: debug-signed preview APK from the merged performance fixes.
+- Windows: no installer supplied; the site says so.
+- iOS: local browser controller only; no IPA.
+
+Source revision and SHA-256 hashes are listed in `public/downloads/checksums.txt`. These are public test builds, not store releases. The Mac local signing identity is preserved by the existing build script and its private key stays outside the repository.
+
+The screenshots were already in `docs/screenshots` and show the controller with test content, not a live user's desktop.
+
+## Local preview
+
+```sh
+python3 -m http.server 4318 --directory website/public
+```
+
+Open http://localhost:4318. The website itself has no JavaScript, external fonts or analytics. Its Vercel headers restrict scripts, frames and outbound API connections.

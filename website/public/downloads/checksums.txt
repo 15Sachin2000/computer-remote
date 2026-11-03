@@ -1,0 +1,9 @@
+Computer Remote public preview
+Source: 96363d6b94a98722c774420cbe982373f2a8a8ed
+Mac: Apple Silicon, locally signed, not Apple notarized.
+Android: debug-signed APK.
+No Windows, Intel Mac or native iOS binary is included.
+
+SHA-256:
+37a981f54081eaa6d9de980cf19a833cd289b2935a4f7eed4c106bb925520069  ComputerRemote-Android-preview.apk
+f860dc9fd5d6868be04ac76c2d30b566e09549711d0f70209a797f4d3922b4bd  ComputerRemote-Mac-AppleSilicon-preview.zip
