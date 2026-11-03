@@ -30,3 +30,7 @@ connections.log*
 .externalNativeBuild/
 
 .kotlin/
+
+.vercel/
+website/public/downloads/*.apk
+website/public/downloads/*.zip

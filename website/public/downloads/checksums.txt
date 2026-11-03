@@ -1,0 +1,14 @@
+Computer Remote public preview — 3 November 2026
+Merged application baseline: 96363d6
+Windows/Intel package build: 5f04e93b06918f334455bb1bb9aa3d88357c5995
+Package checks: https://github.com/15Sachin2000/computer-remote/actions/runs/41639395613
+Mac: Apple silicon arm64 and Intel x86_64, locally signed, not Apple notarized.
+Windows: x64 portable ZIP, not Authenticode signed.
+Android: debug-signed APK. Native iOS and Linux desktop packages not included.
+Native-runner checks cover startup, local HTTPS and browser assets, not full end-to-end control.
+
+SHA-256:
+37a981f54081eaa6d9de980cf19a833cd289b2935a4f7eed4c106bb925520069  ComputerRemote-Android-preview.apk
+f860dc9fd5d6868be04ac76c2d30b566e09549711d0f70209a797f4d3922b4bd  ComputerRemote-Mac-AppleSilicon-preview.zip
+0666e1d02f655f8132762920060fdfc049808750168f14021446907167192845  ComputerRemote-Mac-Intel-preview.zip
+040ab7c3ee63b42d1b315a3623a1215f468c131bb0739e1b22489c71d1f2bc4a  ComputerRemote-Windows-x64-preview.zip

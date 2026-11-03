@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Privacy & build information — Computer Remote</title>
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="shell nav">
+      <a class="brand" href="/">← Computer Remote</a>
+    </header>
+    <main class="shell privacy">
+      <h1>Privacy & build information</h1>
+      <p>
+        This is a public preview distribution site for Computer Remote. It
+        supplies software downloads and setup instructions.
+      </p>
+      <h2>The website</h2>
+      <p>
+        This static site has no account form, tracking script, analytics
+        integration or remote-control session. Vercel serves the site and
+        downloads and may process standard delivery information such as IP
+        address, request headers and access logs. See
+        <a href="https://vercel.com/legal/privacy-policy"
+          >Vercel’s privacy policy</a
+        >.
+      </p>
+      <h2>Your local connection</h2>
+      <p>
+        The computer companion runs on your computer. Phone commands and
+        optional screen previews travel directly to it on your Wi-Fi over
+        encrypted connections; this hosted site does not relay them. Android
+        verifies the companion certificate pin during pairing. A browser uses
+        its own certificate trust decision.
+      </p>
+      <p>
+        Pairing can remember a computer. Android stores the remembered secret
+        with Android Keystore protection; a browser uses local storage. You can
+        forget a computer or revoke a remembered phone from the companion. The
+        computer stores hashed remembered-device secrets.
+      </p>
+      <h2>Permissions</h2>
+      <p>
+        macOS Accessibility is needed to control mouse and keyboard. Screen
+        Recording is optional and only needed for live preview. macOS requires
+        user approval. Phone camera permission is used for QR scanning.
+        Local-network or Nearby devices permission may be needed to reach the
+        computer.
+      </p>
+      <h2>Preview builds</h2>
+      <p>
+        The Android APK is a debug-signed test build. Apple silicon and Intel
+        Mac packages are signed with a local internal identity, not an Apple
+        Developer ID or Apple notarization. The Windows x64 portable app is not
+        Authenticode signed. There is no native iOS app; iPhone users can try
+        the local browser controller.
+      </p>
+      <p>
+        Download hashes and build source details are listed in
+        <a href="/downloads/checksums.txt">build checksums</a>. Screenshot
+        panels use test content. Windows and Intel Mac packages are checked on
+        GitHub runners for application launch, local HTTPS and included browser
+        assets. Physical Windows device and iPhone testing are pending.
+      </p>
+      <h2>Using a TV</h2>
+      <p>
+        Connect your computer to the TV with HDMI. Computer Remote controls the
+        computer; it does not install software on the TV and does not add
+        internet-based control.
+      </p>
+      <p><a href="/">Back to downloads and setup →</a></p>
+    </main>
+  </body>
+</html>
