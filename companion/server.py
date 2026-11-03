@@ -7,6 +7,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import shutil
 import socket
 import ssl
 import threading
@@ -90,6 +91,21 @@ def certificate(directory):
     cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
     fingerprint = cert.fingerprint(hashes.SHA256()).hex().upper()
     return cert_path, key_path, fingerprint
+
+
+def migrate_state(state, legacy):
+    """Carry the certificate, key and remembered phones over from a Sofa Remote-era directory once.
+
+    Keeping the certificate keeps the fingerprint every remembered phone has pinned.
+    """
+    state, legacy = Path(state), Path(legacy)
+    if legacy == state or (state / 'cert.pem').exists() or not (legacy / 'cert.pem').exists():
+        return False
+    state.mkdir(parents=True, exist_ok=True)
+    for name in ('cert.pem', 'key.pem', 'trusted_devices.json'):
+        if (legacy / name).exists() and not (state / name).exists():
+            shutil.copy2(legacy / name, state / name)
+    return True
 
 
 def browser_origin_allowed(origin,host,tls):
@@ -213,6 +229,8 @@ def main():
     parser.add_argument('--demo', action='store_true', help='Generated preview; never sends host input')
     parser.add_argument('--state-dir', type=Path, default=Path('.computerremote'))
     args = parser.parse_args()
+    if args.state_dir.name == '.computerremote':
+        migrate_state(args.state_dir, args.state_dir.with_name('.sofaremote'))
     cert, key, fingerprint = certificate(args.state_dir)
     auth, desktop = Pairing(trust=TrustStore(args.state_dir/'trusted_devices.json')), Desktop(args.demo)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

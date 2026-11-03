@@ -27,11 +27,15 @@ class Desktop:
         self.pointer = PointerMover(lambda: self.mouse.position, self.place_pointer, self.bounds)
         self.app_catalog = AppCatalog(self.system,demo)
         # Display geometry is enumerated at most every few seconds, never per pointer event.
-        self.display_lock = threading.Lock()
+        # The snapshot is an immutable tuple swapped atomically; readers never take a lock.
+        self.display_refresh = threading.Lock()
         self.display_cache = None
         self.display_checked = 0.0
         self.display_generation = 0
-        self.capture_local = threading.local()
+        # One capture context shared by the frame workers, closed whenever a session ends.
+        self.capture_lock = threading.Lock()
+        self.capture_context = None
+        self.capture_generation = None
         if not demo:
             if self.system not in {'Darwin', 'Windows'}:
                 raise RuntimeError('This companion currently supports macOS and Windows.')
@@ -61,16 +65,18 @@ class Desktop:
     def displays(self, refresh=False):
         if self.demo:
             return [{'id': 1, 'left': 0, 'top': 0, 'width': 1440, 'height': 900, 'name': 'Demo display'}]
-        with self.display_lock:
-            now = time.monotonic()
-            if refresh or self.display_cache is None or now - self.display_checked > 5:
-                import mss
-                with mss.mss() as capture:
-                    monitors = [dict(m, id=i, name=f'Display {i}') for i, m in enumerate(capture.monitors[1:], 1)]
-                if monitors != self.display_cache:
-                    self.display_generation += 1
-                self.display_cache, self.display_checked = monitors, now
-            return [dict(m) for m in self.display_cache]
+        if refresh or self.display_cache is None or time.monotonic() - self.display_checked > 5:
+            # Enumeration can take a whole display frame; only one thread does it and
+            # pointer movement keeps reading the previous snapshot meanwhile.
+            with self.display_refresh:
+                if refresh or self.display_cache is None or time.monotonic() - self.display_checked > 5:
+                    import mss
+                    with mss.mss() as capture:
+                        monitors = tuple(dict(m, id=i, name=f'Display {i}') for i, m in enumerate(capture.monitors[1:], 1))
+                    if monitors != self.display_cache:
+                        self.display_generation += 1
+                    self.display_cache, self.display_checked = monitors, time.monotonic()
+        return [dict(m) for m in self.display_cache]
 
     def monitor(self, display):
         monitors = self.displays()
@@ -79,9 +85,8 @@ class Desktop:
         return monitors[display - 1]
 
     def bounds(self):
-        # Only the cached geometry: the pointer path must never enumerate displays.
-        with self.display_lock:
-            monitors = self.display_cache
+        # Only the cached snapshot: the pointer path never enumerates or waits for displays.
+        monitors = self.display_cache
         if not monitors:
             return None
         return (min(m['left'] for m in monitors), min(m['top'] for m in monitors),
@@ -90,15 +95,21 @@ class Desktop:
     def place_pointer(self, x, y):
         self.mouse.position = (x, y)
 
-    def capture(self):
-        # One capture context per worker thread, rebuilt only when displays change.
+    def grab(self, region):
+        # Rebuilt when displays change; never left behind by an exiting worker thread.
         import mss
-        local = self.capture_local
-        if getattr(local, 'generation', None) != self.display_generation:
-            if getattr(local, 'context', None) is not None:
-                local.context.close()
-            local.context, local.generation = mss.mss(), self.display_generation
-        return local.context
+        with self.capture_lock:
+            if self.capture_context is None or self.capture_generation != self.display_generation:
+                if self.capture_context is not None:
+                    self.capture_context.close()
+                self.capture_context, self.capture_generation = mss.mss(), self.display_generation
+            return self.capture_context.grab(region)
+
+    def close_capture(self):
+        with self.capture_lock:
+            context, self.capture_context = self.capture_context, None
+        if context is not None:
+            context.close()
 
     def frame(self, display=1, width=1280, quality=65):
         monitor = self.monitor(display)
@@ -115,7 +126,7 @@ class Desktop:
         else:
             if not self.screen_allowed():
                 raise RuntimeError('Screen preview needs permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Screen Recording and reopen the app.')
-            shot = self.capture().grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')})
+            shot = self.grab({k: monitor[k] for k in ('left', 'top', 'width', 'height')})
             image = Image.frombytes('RGB', shot.size, shot.bgra, 'raw', 'BGRX')
         image.thumbnail((width, width * 2), Image.Resampling.BILINEAR)
         output = io.BytesIO()
@@ -128,6 +139,7 @@ class Desktop:
                 for button in list(self.held):
                     self.mouse.release(getattr(self.Button, button))
             self.held.clear()
+        self.close_capture()
 
     def watchdog(self):
         with self.lock:

@@ -37,6 +37,22 @@ class RememberedTests(unittest.TestCase):
         auth.forget_device(saved['id'],saved['secret'])
         with self.assertRaises(PermissionError):auth.resume(saved['id'],saved['secret'])
 
+    def test_state_migration_keeps_certificate_and_remembered_phones(self):
+        from companion.server import certificate,migrate_state
+        from companion.trust_store import TrustStore
+        with tempfile.TemporaryDirectory() as directory:
+            legacy=Path(directory)/'.sofaremote';current=Path(directory)/'.computerremote'
+            self.assertFalse(migrate_state(current,legacy))  # Nothing to migrate yet.
+            _,_,fingerprint=certificate(legacy)
+            auth=Pairing(code='123456',trust=TrustStore(legacy/'trusted_devices.json'))
+            saved=auth.remember(auth.pair('123456','Phone'),'Phone')
+            self.assertTrue(migrate_state(current,legacy))
+            self.assertEqual(certificate(current)[2],fingerprint)
+            moved=Pairing(trust=TrustStore(current/'trusted_devices.json'))
+            self.assertTrue(moved.authorized(moved.resume(saved['id'],saved['secret'])))
+            self.assertFalse(migrate_state(current,legacy))  # Never overwrites an established directory.
+            self.assertFalse(migrate_state(current,current))
+
     def test_forgetting_an_old_phone_does_not_revoke_another_phone(self):
         from companion.trust_store import TrustStore
         auth=Pairing(code='123456',trust=TrustStore())
