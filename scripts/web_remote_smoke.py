@@ -41,6 +41,10 @@ with tempfile.TemporaryDirectory(prefix='computer-web-smoke-') as directory:
    page.goto(url);page.locator('#code').fill('314159');page.get_by_role('button',name='Pair with computer').click()
    page.locator('#controls').wait_for(state='visible')
    assert page.evaluate('inputReady'), 'Persistent input stream did not authenticate'
+   page.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))")
+   page.wait_for_timeout(5500)
+   assert page.evaluate('Boolean(token)&&inputReady'), 'Background idle ended the controlling session'
+   page.evaluate("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))")
    page.locator('#pointer-settings').click()
    page.locator('#pointer-speed').fill('2')
    assert page.locator('#pointer-speed-value').inner_text()=='2.0×'

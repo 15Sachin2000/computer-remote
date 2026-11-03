@@ -116,6 +116,10 @@ class Desktop:
         import HIServices
         return bool(HIServices.AXIsProcessTrusted())
 
+    def require_input(self):
+        if not self.input_allowed():
+            raise RuntimeError('Mouse and keyboard need permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Accessibility for this copy of Computer Remote.')
+
     def screen_allowed(self):
         if self.demo or self.system != 'Darwin':
             return True
@@ -242,8 +246,7 @@ class Desktop:
         monitor = None
         state = None
         if not self.demo and kind in {'absolute', 'media'}:
-            if not self.input_allowed():
-                raise RuntimeError('Enable Accessibility before controlling this computer.')
+            self.require_input()
             if kind == 'absolute':
                 monitor = self.monitor(cmd.get('display', 1), cached=True)
             elif cmd['action'] in {'seek_forward', 'seek_backward', 'fullscreen', 'play_pause'}:
@@ -265,8 +268,8 @@ class Desktop:
                 if kind == 'clipboard_set':
                     self.clipboard = cmd['text']
                 return {'text': self.clipboard} if kind == 'clipboard_get' else {}
-            if kind not in {'clipboard_get', 'clipboard_set'} and not self.input_allowed():
-                raise RuntimeError('Mouse and keyboard need permission. On your Mac, open Computer Remote → Help → Grant Access, then enable Accessibility for this copy of Computer Remote.')
+            if kind not in {'clipboard_get', 'clipboard_set'}:
+                self.require_input()
             if kind == 'move':
                 self.pointer.move(cmd['dx'], cmd['dy'])
             elif kind == 'absolute':

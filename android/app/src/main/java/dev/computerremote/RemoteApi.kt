@@ -27,12 +27,32 @@ class RemoteApi(val address: String, private val pin: String) {
     internal val factory = SSLContext.getInstance("TLS").apply {
         init(null,arrayOf(streamTrust),SecureRandom())
     }.socketFactory
-    private var inputStream: InputStream? = null
-    fun openInput(onFailure: (String)->Unit) {
-        inputStream=InputStream(this,onFailure).also { it.awaitReady() }
+    private val streamLock=Any()
+    private var streamEpoch=0
+    @Volatile private var inputStream: InputStream? = null
+    @Volatile private var legacyStatus=false
+    fun openInput(readyTimeoutMillis: Long = 3000, onFailure: (String)->Unit) {
+        val epoch=synchronized(streamLock){++streamEpoch}
+        val candidate=InputStream(this,onFailure).also { it.awaitReady(readyTimeoutMillis) }
+        val previous=synchronized(streamLock){
+            if(epoch!=streamEpoch){candidate.close();return}
+            val old=inputStream;inputStream=candidate;old
+        }
+        previous?.close()
     }
     fun stream(command: JSONObject, result: (JSONObject)->Unit = {}): Boolean = inputStream?.send(command,result) ?: false
-    fun closeInput() { inputStream?.close();inputStream=null }
+    fun closeInput() {
+        val old=synchronized(streamLock){++streamEpoch;val old=inputStream;inputStream=null;old}
+        old?.close()
+    }
+    fun permissionStatus(): JSONObject {
+        if(legacyStatus)return json("/info")
+        return try { json("/status") } catch(error: RemoteFailure) {
+            if(error.status!=404)throw error
+            legacyStatus=true
+            json("/info")
+        }
+    }
 
     private val verifier = javax.net.ssl.HostnameVerifier { _: String?, _: javax.net.ssl.SSLSession? -> true }
 

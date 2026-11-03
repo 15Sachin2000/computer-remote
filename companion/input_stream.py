@@ -1,23 +1,30 @@
 """Ordered input over the existing TLS socket; tokens never appear in URLs."""
 import json
+import socket
 from wsproto import WSConnection, ConnectionType
 from wsproto.events import AcceptConnection, CloseConnection, Ping, Request, TextMessage
+from wsproto.utilities import ProtocolError
 from companion.core import validate_command
 
 
 def serve_input(handler, auth, desktop):
     wire = WSConnection(ConnectionType.SERVER)
-    request = 'GET /input HTTP/1.1\r\n' + ''.join(f'{k}: {v}\r\n' for k,v in handler.headers.items()) + '\r\n'
-    wire.receive_data(request.encode('latin1'))
-    for event in wire.events():
-        if isinstance(event, Request):
-            handler.connection.sendall(wire.send(AcceptConnection()))
-    handler.close_connection = True
-    text = ''
     token = None
+    handler.close_connection = True
     try:
+        request = 'GET /input HTTP/1.1\r\n' + ''.join(f'{k}: {v}\r\n' for k,v in handler.headers.items()) + '\r\n'
+        wire.receive_data(request.encode('latin1'))
+        for event in wire.events():
+            if isinstance(event, Request):
+                handler.connection.sendall(wire.send(AcceptConnection()))
+        text = ''
         while True:
-            data = handler.connection.recv(8192)
+            try:
+                # Use the HTTP parser's buffered reader: an eager client may
+                # have sent its first frame with the upgrade request.
+                data = handler.rfile.read1(8192)
+            except socket.timeout:
+                return  # Only unauthenticated sockets retain the HTTP timeout.
             if not data:
                 return
             wire.receive_data(data)
@@ -41,6 +48,9 @@ def serve_input(handler, auth, desktop):
                     token = message.get('token')
                     if not auth.authorized(token):
                         return
+                    # Browser tabs may be backgrounded without sending heartbeats.
+                    # Application ACK watchdogs detect stalls during active input.
+                    handler.connection.settimeout(None)
                     result = {'ready': True}
                 else:
                     if not auth.authorized(token):
@@ -48,19 +58,22 @@ def serve_input(handler, auth, desktop):
                         return
                     try:
                         command = validate_command(message['command'])
-                        # Status runs on its own HTTP connection. Heartbeat remains
-                        # ordered with button events and never probes screen access.
                         result = desktop.command(command, fast_heartbeat=True) if command['type']=='heartbeat' else desktop.command(command)
                         result = {'id':message.get('id'), 'result':result}
                     except (ValueError, KeyError, TypeError):
                         result = {'id':message.get('id'),'error':'Invalid command','status':400}
+                    except RuntimeError as exc:
+                        # Same deliberate guidance contract as HTTP /command.
+                        result = {'id':message.get('id'),'error':str(exc)[:500],'status':503}
                     except Exception:
-                        result = {'id':message.get('id'),'error':'Command failed. Check companion permissions.','status':503}
+                        result = {'id':message.get('id'),'error':'Command failed. Check the companion window.','status':503}
                 handler.connection.sendall(wire.send(TextMessage(data=json.dumps(result))))
-    except (OSError, ValueError):
+    except (OSError, ValueError, ProtocolError):
+        # An upgraded socket must never receive an HTTP error response.
         return
     finally:
-        # The watchdog handles abandoned drags. A stale socket must not release
-        # buttons belonging to a newer controlling session.
         if token and auth.authorized(token):
-            desktop.release()
+            try:
+                desktop.release()
+            except Exception:
+                pass  # Never emit HTTP error bytes after a WebSocket upgrade.

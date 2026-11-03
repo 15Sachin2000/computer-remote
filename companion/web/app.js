@@ -5,10 +5,19 @@ let generation=0,connecting=false;
 let queue=[],sending=false,pending=null,raf=0,buttons=new Set(),heartbeat=null,apps=[];
 let inputSocket=null,inputReady=false,inputId=0;
 const inputWaiting=new Map();
+let inputWatchdog=0;
+function armInputWatchdog(){
+ clearTimeout(inputWatchdog);inputWatchdog=0;
+ if(inputWaiting.size)inputWatchdog=setTimeout(()=>{
+  // Background tabs suspend timers; let queued socket messages run on return.
+  if(document.hidden){armInputWatchdog();return;}
+  status('Input connection stopped responding');disconnect();
+ },30000);
+}
 function closeInput(){
  inputReady=false;const old=inputSocket;inputSocket=null;
  if(old)old.close();
- for(const pending of inputWaiting.values())clearTimeout(pending);
+ clearTimeout(inputWatchdog);inputWatchdog=0;
  inputWaiting.clear();
 }
 async function openInput(credential){
@@ -21,7 +30,7 @@ async function openInput(credential){
    if(inputSocket!==socket)return;
    const message=JSON.parse(event.data);
    if(message.ready){clearTimeout(timeout);inputReady=true;resolve(true);return;}
-   clearTimeout(inputWaiting.get(message.id));inputWaiting.delete(message.id);
+   inputWaiting.delete(message.id);armInputWatchdog();
    if(message.error){status(message.error);if(message.status===403)disconnect();}
    else if(message.result?.message)status(message.result.message);
   };
@@ -35,7 +44,8 @@ function streamCommand(command){
  if(!inputReady||!inputSocket)return false;
  if(inputWaiting.size>=64||inputSocket.bufferedAmount>65536){disconnect();throw Error('Input connection is too slow. Reconnect.');}
  const id=++inputId;
- inputWaiting.set(id,setTimeout(()=>{status('Input connection timed out');disconnect();},5000));
+ const wasEmpty=inputWaiting.size===0;inputWaiting.set(id,true);
+ if(wasEmpty)armInputWatchdog();
  inputSocket.send(JSON.stringify({id,command}));return true;
 }
 const storageKey='computer_remote_trust_v1';
@@ -70,8 +80,26 @@ function enqueue(command){
  drain();
 }
 async function drain(){
- if(sending)return;sending=true;
- try{while(queue.length&&token){const command=queue.shift(),active=token;try{const result=streamCommand(command)?{}:await api('/command',command,active);if(token===active){if(result.permissions)permissions=result.permissions;if(result.message)status(result.message);}}catch(e){if(e.status===403&&token===active)await disconnect();if(token===active||!token)status(e.message);}}}finally{sending=false;}
+ if(sending)return;
+ sending=true;
+ try{
+  while(queue.length&&token){
+   const active=token;
+   // Preserve order while a slow command occupies the stream. Pending touch
+   // samples remain coalesced in the bounded queue until ACKs free a slot.
+   while(inputReady&&(inputWaiting.size>=64||inputSocket.bufferedAmount>65536)&&token===active)
+    await new Promise(resolve=>setTimeout(resolve,10));
+   if(token!==active)break;
+   const command=queue.shift();
+   try{
+    const result=streamCommand(command)?{}:await api('/command',command,active);
+    if(token===active){if(result.permissions)permissions=result.permissions;if(result.message)status(result.message);}
+   }catch(e){
+    if(e.status===403&&token===active)await disconnect();
+    if(token===active||!token)status(e.message);
+   }
+  }
+ }finally{sending=false;}
 }
 function flush(){if(raf)cancelAnimationFrame(raf);raf=0;const command=pending;pending=null;if(command)enqueue(command);}
 function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;const command=pending;pending=null;if(command){enqueue(command);schedule();}});}

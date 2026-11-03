@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                 send(JSONObject().put("type", "heartbeat").put("buttons", JSONArray(desiredButtons.toList())), quiet = true)
                 val current=api!!
                 network.execute {
-                    runCatching { current.json("/status") }.getOrNull()?.optJSONObject("permissions")?.let { value ->
+                    runCatching { current.permissionStatus() }.getOrNull()?.optJSONObject("permissions")?.let { value ->
                         runOnUiThread { if(api===current)updatePermissions(value) }
                     }
                 }
