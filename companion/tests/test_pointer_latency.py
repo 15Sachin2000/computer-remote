@@ -139,3 +139,31 @@ class PointerLatencyTests(unittest.TestCase):
                 if acquired:d.lock.release()
                 self.assertTrue(acquired,'Slow screen status blocked pointer input')
             finally:finish.set();thread.join()
+
+    def test_slow_absolute_geometry_lookup_does_not_block_relative_input(self):
+        self._assert_slow_lookup_does_not_block_input('absolute')
+
+    def test_slow_media_detection_does_not_block_relative_input(self):
+        self._assert_slow_lookup_does_not_block_input('media')
+
+    def _assert_slow_lookup_does_not_block_input(self, kind):
+        import threading
+        d=Desktop(demo=True);d.demo=False;d.system='Darwin';d.mouse=Mock();d.mouse.position=(0,0)
+        d.chord=Mock();d.input_allowed=lambda:True
+        entered=threading.Event();finish=threading.Event();moved=threading.Event();errors=[]
+        def lookup(*args):
+            entered.set();finish.wait(2)
+            return {'left':0,'top':0,'width':200,'height':100} if kind=='absolute' else {'app':'YouTube','editable':False}
+        def run(command):
+            try:d.command(command)
+            except Exception as exc:errors.append(exc)
+        command={'type':'absolute','x':.5,'y':.5,'display':1} if kind=='absolute' else {'type':'media','action':'play_pause','profile':'auto'}
+        target=patch.object(d,'monitor',side_effect=lookup) if kind=='absolute' else patch('companion.desktop.foreground',side_effect=lookup)
+        with target:
+            slow=threading.Thread(target=lambda:run(command));slow.start()
+            self.assertTrue(entered.wait(1))
+            def move():run({'type':'move','dx':1,'dy':1});moved.set()
+            fast=threading.Thread(target=move);fast.start()
+            try:self.assertTrue(moved.wait(.1),'Slow lookup blocked pointer dispatch')
+            finally:finish.set();slow.join();fast.join()
+        self.assertEqual(errors,[])

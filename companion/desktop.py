@@ -235,6 +235,17 @@ class Desktop:
                 self.events += 1
                 self.last_command = str(cmd)
             return {'message': 'Demo brightness changed'} if self.demo else change_brightness(self.system, cmd['direction'])
+        # Resolve potentially blocking platform metadata before taking the input lock.
+        # Permission is checked again under the lock immediately before dispatch.
+        monitor = None
+        state = None
+        if not self.demo and kind in {'absolute', 'media'}:
+            if not self.input_allowed():
+                raise RuntimeError('Enable Accessibility before controlling this computer.')
+            if kind == 'absolute':
+                monitor = self.monitor(cmd.get('display', 1))
+            elif cmd['action'] in {'seek_forward', 'seek_backward', 'fullscreen', 'play_pause'}:
+                state = foreground(self.system)
         with self.lock:
             self.last_input = time.monotonic()
             kind = cmd['type']
@@ -257,7 +268,7 @@ class Desktop:
             if kind == 'move':
                 self.pointer.move(cmd['dx'], cmd['dy'])
             elif kind == 'absolute':
-                self.mouse.position = absolute_position(self.monitor(cmd.get('display', 1)), cmd['x'], cmd['y'])
+                self.mouse.position = absolute_position(monitor, cmd['x'], cmd['y'])
                 self.pointer.reset()
             elif kind == 'button':
                 button = getattr(self.Button, cmd['button'])
@@ -307,7 +318,7 @@ class Desktop:
                 self.chord(*shortcuts.get(cmd['key'], (cmd['key'],)))
             elif kind == 'media':
                 action = cmd['action']
-                state = foreground(self.system) if action in {'seek_forward', 'seek_backward', 'fullscreen', 'play_pause'} else {'app': 'System media', 'editable': False}
+                state = state or {'app': 'System media', 'editable': False}
                 profile = cmd.get('profile', 'auto')
                 if action in {'seek_forward', 'seek_backward', 'fullscreen'} or (action == 'play_pause' and (profile != 'auto' or resolve_profile(state) != 'generic') and not state.get('editable')):
                     keys, message = media_shortcut(self.system, action, profile, state)

@@ -141,8 +141,26 @@ for(const kind of ['pointerup','pointercancel'])$('preview').addEventListener(ki
 async function frame(){
  if(frameBusy||!previewOn||!token)return;
  if(tab!=='remote'||document.hidden||!permissions.screen){setTimeout(frame,500);return;}
- frameBusy=true;const active=token,selected=$('display').value;
- try{const response=await fetch(`/frame?display=${$('display').value}&width=${[800,1280,1600][previewQuality]}&quality=${previewQuality===0?50:65}`,{headers:{Authorization:'Bearer '+active},cache:'no-store',redirect:'error'});if(!response.ok)throw Error((await response.json()).error);const url=URL.createObjectURL(await response.blob());if(previewOn&&token===active&&$('display').value===selected){if(frameURL)URL.revokeObjectURL(frameURL);frameURL=url;$('preview').src=url;}else URL.revokeObjectURL(url);}catch(e){status(e.message);}finally{frameBusy=false;if(previewOn&&token)setTimeout(frame,previewQuality===0?16:33);}
+ frameBusy=true;
+ const started=performance.now(),interval=1000/(previewQuality===0?60:30);
+ const active=token,selected=$('display').value;
+ let retryDelay=0;
+ try{
+  const response=await fetch(`/frame?display=${selected}&width=${[800,1280,1600][previewQuality]}&quality=${previewQuality===0?50:65}`,{
+   headers:{Authorization:'Bearer '+active},cache:'no-store',redirect:'error'
+  });
+  if(!response.ok)throw Error((await response.json()).error);
+  const url=URL.createObjectURL(await response.blob());
+  if(previewOn&&token===active&&$('display').value===selected){
+   if(frameURL)URL.revokeObjectURL(frameURL);
+   frameURL=url;$('preview').src=url;
+  }else URL.revokeObjectURL(url);
+ }catch(e){
+  status(e.message);retryDelay=500;
+ }finally{
+  frameBusy=false;
+  if(previewOn&&token)setTimeout(frame,Math.max(retryDelay,interval-(performance.now()-started)));
+ }
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
 window.addEventListener('pagehide',()=>{
