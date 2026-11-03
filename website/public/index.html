@@ -107,17 +107,41 @@
               <div class="platform-icon" aria-hidden="true">⌘</div>
               <h3>Mac companion</h3>
               <p>
-                For Apple Silicon Macs. Open the ZIP, move Computer Remote to
-                Applications, then open it.
+                Choose your Mac’s processor. Open the ZIP, move Computer Remote
+                to Applications, then open it. Check About This Mac if you’re
+                unsure which version you need.
               </p>
               <a
                 class="button dark"
-                href="/downloads/ComputerRemote-Mac-AppleSilicon-preview.zip"
+                href="https://github.com/15Sachin2000/computer-remote-downloads/releases/download/preview-2026-11-03/ComputerRemote-Mac-AppleSilicon-preview.zip"
                 download
-                >Download for Mac <span aria-hidden="true">↓</span></a
-              ><small
-                >Preview build · Local signing · Not Apple notarized</small
+                >Apple silicon Mac <span aria-hidden="true">↓</span></a
               >
+              <a
+                class="button outline secondary-download"
+                href="https://github.com/15Sachin2000/computer-remote-downloads/releases/download/preview-2026-11-03/ComputerRemote-Mac-Intel-preview.zip"
+                download
+                >Intel Mac <span aria-hidden="true">↓</span></a
+              >
+              <small
+                >Preview builds · Local signing · Not Apple notarized</small
+              >
+            </article>
+            <article class="download-card">
+              <div class="platform-icon" aria-hidden="true">⊞</div>
+              <h3>Windows companion</h3>
+              <p>
+                For Windows x64. Extract the ZIP, keep its files together, and
+                open Computer Remote.exe. No Python installation or terminal
+                commands needed.
+              </p>
+              <a
+                class="button dark"
+                href="https://github.com/15Sachin2000/computer-remote-downloads/releases/download/preview-2026-11-03/ComputerRemote-Windows-x64-preview.zip"
+                download
+                >Download for Windows <span aria-hidden="true">↓</span></a
+              >
+              <small>Portable preview · Not Authenticode signed</small>
             </article>
             <article class="download-card">
               <div class="platform-icon" aria-hidden="true">◉</div>
@@ -128,30 +152,33 @@
               </p>
               <a
                 class="button dark"
-                href="/downloads/ComputerRemote-Android-preview.apk"
+                href="https://github.com/15Sachin2000/computer-remote-downloads/releases/download/preview-2026-11-03/ComputerRemote-Android-preview.apk"
                 download
                 >Download Android APK <span aria-hidden="true">↓</span></a
-              ><small
+              >
+              <small
                 >Preview build · Install from your browser’s downloads</small
               >
             </article>
-            <article class="download-card browser-card">
-              <div class="platform-icon" aria-hidden="true">◎</div>
-              <h3>iPhone or browser</h3>
+          </div>
+          <div class="browser-option">
+            <div>
+              <h3>Using an iPhone, iPad, or a browser?</h3>
               <p>
-                Open Computer Remote on the computer and scan its
-                <strong>web QR code</strong> with your phone’s camera.
+                Open the companion on your Mac or PC and scan its
+                <strong>web QR code</strong> with your phone camera. There’s no
+                phone app to install.
               </p>
-              <a class="button outline" href="#setup"
-                >Show connection steps <span aria-hidden="true">→</span></a
-              ><small>No phone app to install · Local Wi-Fi connection</small>
-            </article>
+            </div>
+            <a class="button outline" href="#setup"
+              >Connection steps <span aria-hidden="true">→</span></a
+            >
           </div>
           <p class="download-note">
-            Windows installer and Intel Mac package are not available in this
-            preview. There is no native iOS app. The browser controller has been
-            checked in mobile Chromium and WebKit; physical iPhone testing is
-            still pending.
+            Mac and Windows preview packages are checked on their native build
+            runners for startup, HTTPS and included browser assets. Physical
+            Windows/iPhone testing is still pending. There is no native iOS app
+            or Linux desktop package in this preview.
           </p>
           <a class="checksum-link" href="/downloads/checksums.txt"
             >Download checksums and build details</a
@@ -175,10 +202,10 @@
             <div>
               <h3>Open the computer app</h3>
               <p>
-                Download the Mac companion and move it into Applications. Open
-                it to see your pairing code and QR codes. If macOS blocks this
-                preview build, review it under System Settings → Privacy &
-                Security.
+                On a Mac, move the companion into Applications. On Windows,
+                extract the ZIP and open Computer Remote.exe. The app shows your
+                pairing code and QR codes. If macOS blocks this preview build,
+                review it under System Settings → Privacy & Security.
               </p>
             </div>
           </li>
@@ -236,7 +263,7 @@
               loading="lazy"
               src="/assets/keyboard.png"
               width="390"
-              height="844"
+              height="1119"
               alt="Computer Remote keyboard panel with live typing and computer shortcuts"
             />
             <figcaption>Keyboard</figcaption>
@@ -246,7 +273,7 @@
               loading="lazy"
               src="/assets/tools.png"
               width="390"
-              height="844"
+              height="1399"
               alt="Computer Remote tools with pointer and scrolling sensitivity"
             />
             <figcaption>Tools & sensitivity</figcaption>
@@ -310,10 +337,10 @@
           <summary>What is included in this public preview?</summary>
           <p>
             The downloads are test builds, not App Store or Play Store releases.
-            The Mac companion is locally signed and not Apple notarized. Only
-            the Apple Silicon Mac package and Android APK are provided here. The
-            screenshots show the controller with test content; they are not a
-            live connection.
+            The Mac companion is locally signed and not Apple notarized. Apple
+            silicon Mac, Intel Mac, Windows x64 and Android packages are
+            provided here. The screenshots show the controller with test
+            content; they are not a live connection.
           </p>
         </details>
       </section>

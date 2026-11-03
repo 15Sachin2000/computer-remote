@@ -1,2 +1,4 @@
 .vercel
 README.md
+public/downloads/*.apk
+public/downloads/*.zip

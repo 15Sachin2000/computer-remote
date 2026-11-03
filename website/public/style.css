@@ -756,3 +756,36 @@ h3 {
     transition: none;
   }
 }
+
+.secondary-download {
+  margin-top: 10px;
+}
+.browser-option {
+  display: flex;
+  align-items: center;
+  gap: 35px;
+  margin-top: 25px;
+  padding: 25px;
+  border: 1px solid #d7e1e7;
+  border-radius: 10px;
+}
+.browser-option h3 {
+  margin-bottom: 8px;
+}
+.browser-option p {
+  margin: 0;
+  font-size: 14px;
+  color: #617487;
+  max-width: 680px;
+}
+.browser-option .button {
+  flex-shrink: 0;
+}
+@media (max-width: 650px) {
+  .browser-option {
+    display: block;
+  }
+  .browser-option .button {
+    margin-top: 18px;
+  }
+}

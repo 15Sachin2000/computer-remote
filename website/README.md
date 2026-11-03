@@ -37,12 +37,14 @@ Reference: https://vercel.com/docs/deployments/deploy-without-logging-in
 
 ## Downloads
 
-Files live directly under `website/public/downloads`, so downloads work without GitHub authentication and without exposing a token. They are intentionally tracked for reproducible static deployment. Refresh these files and regenerate checksums when publishing another version. Never put pairing credentials, runtime state, private signing keys or signing certificates here.
+Public installers are GitHub Release assets in the separate public `15Sachin2000/computer-remote-downloads` repository. Website buttons link directly to those assets, so no token or GitHub login is needed. Application source stays private. ZIP/APK files are excluded from this source repository and the Vercel deployment. A small checksums.txt is mirrored on the site. Never put pairing credentials, runtime state, private signing keys or signing certificates in either public downloads or this website.
 
-- Mac: rebuilt from merged code for Apple Silicon, locally signed. No Apple Developer ID/notarization or Intel build is supplied.
+- Mac: Apple Silicon and Intel packages, locally signed with the established dedicated identity. No Apple Developer ID/notarization is supplied.
 - Android: debug-signed preview APK from the merged performance fixes.
-- Windows: no installer supplied; the site says so.
+- Windows: portable x64 ZIP, built and checked on Windows. Extract and run the .exe.
 - iOS: local browser controller only; no IPA.
+
+Build workflow: `.github/workflows/desktop-packages.yml` uses Windows x64 and Intel macOS runners. It verifies packaged app startup, local TLS health and browser assets without sending desktop input. The Intel app is re-signed locally after download; private signing keys never enter CI.
 
 Source revision and SHA-256 hashes are listed in `public/downloads/checksums.txt`. These are public test builds, not store releases. The Mac local signing identity is preserved by the existing build script and its private key stays outside the repository.
 
@@ -55,3 +57,7 @@ python3 -m http.server 4318 --directory website/public
 ```
 
 Open http://localhost:4318. The website itself has no JavaScript, external fonts or analytics. Its Vercel headers restrict scripts, frames and outbound API connections.
+
+Check mobile/desktop layouts with `.venv/bin/python scripts/portal_smoke.py` after starting the local server. The check requires the existing Playwright browser tooling.
+
+Initial Windows/Intel build verification: https://github.com/15Sachin2000/computer-remote/actions/runs/41639395613
