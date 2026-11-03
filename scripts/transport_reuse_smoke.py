@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as d:
   for apk in ['android/app/build/outputs/apk/debug/app-debug.apk','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk']:
    if args.skip_install_app and '/androidTest/' not in apk:continue
    subprocess.run([adb,'-s',args.serial,'install','-r',apk],check=True,stdout=subprocess.DEVNULL)
-  r=subprocess.run([adb,'-s',args.serial,'shell','am','instrument','-w','-e','class','dev.sofaremote.PerformanceTests','-e','performanceAddress',args.address,'dev.sofaremote.test/android.test.InstrumentationTestRunner'],capture_output=True,text=True)
+  r=subprocess.run([adb,'-s',args.serial,'shell','am','instrument','-w','-e','class','dev.computerremote.PerformanceTests','-e','performanceAddress',args.address,'dev.computerremote.test/android.test.InstrumentationTestRunner'],capture_output=True,text=True)
   print(r.stdout);print('TLS connections (includes probes):',server.count)
   if 'FAILURES' in r.stdout or 'OK (2 tests)' not in r.stdout:sys.exit(1)
  finally:server.shutdown();server.server_close()

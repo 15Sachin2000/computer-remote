@@ -7,7 +7,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from playwright.sync_api import sync_playwright
 parser=argparse.ArgumentParser();parser.add_argument('--code',required=True);args=parser.parse_args()
-cert=Path.home()/'Library/Application Support/SofaRemote/Sofa Remote/cert.pem'
+cert=Path.home()/'Library/Application Support/ComputerRemote/Computer Remote/cert.pem'
 pin=x509.load_pem_x509_certificate(cert.read_bytes()).fingerprint(hashes.SHA256()).hex().upper()
 host='computer-'+pin[:12].lower()+'.local'
 try:socket.gethostbyname(host)

@@ -2,7 +2,7 @@
 
 Control your Mac or Windows computer from your phone while relaxing on the couch. Connect the computer to a TV with HDMI, keep the phone on the same Wi-Fi, and use Computer Remote as a trackpad, keyboard, media remote and optional screen viewer.
 
-**Current version: 0.9 — internal development build.** The project includes a native Android app, a browser remote for Android/iPhone/iPad, and a Python desktop companion. It does not require a cloud account or an internet relay.
+**Current version: 0.9.1 — internal development build.** The project includes a native Android app, a browser remote for Android/iPhone/iPad, and a Python desktop companion. It does not require a cloud account or an internet relay.
 
 ## What it does
 
@@ -80,6 +80,10 @@ On Windows, allow the companion on private networks if the firewall asks. Protec
 5. Saved computers reconnect with an explicit Connect button. If the computer IP changes, scan the current QR again. Guest Wi-Fi/client isolation can prevent local connectivity.
 
 Safari users can add the web remote to the Home Screen. This is a browser app, not a native iOS installation. A standalone browser context may need its own initial pairing.
+
+## Upgrading from a Sofa Remote-era build
+
+Version 0.9.1 settles every identifier on Computer Remote: Android package `dev.computerremote`, Mac bundle `dev.computerremote.desktop`, QR scheme `computerremote://` and state directories named ComputerRemote. On first launch the desktop copies its certificate, key and remembered phones from the previous directory, so phones keep their pins. macOS asks once more for Accessibility (and Screen Recording, if used) because the bundle identity changed. Install the new Android APK alongside or instead of the old one; it reads the current QR and the legacy `sofaremote://` QR.
 
 ## Build Android APK
 

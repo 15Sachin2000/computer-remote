@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.test.InstrumentationTestCase
 
@@ -28,6 +28,22 @@ class LiveTypingTests : InstrumentationTestCase() {
         }
         assertEquals(1, events.size)
         assertEquals("hi", events[0].getString("text"))
+    }
+    fun testPhoneEnterSendsMessageThenClearsField() {
+        val events = mutableListOf<org.json.JSONObject>()
+        lateinit var field: android.widget.EditText
+        instrumentation.runOnMainSync {
+            field = android.widget.EditText(instrumentation.targetContext)
+            LiveTypingEditor(field) { events.add(it) }
+            field.setText("hello")
+            field.append("\n")
+            field.append("again")
+        }
+        assertEquals(listOf("hello", "\n", "again"), events.map { it.getString("text") })
+        assertEquals(0, events[2].getInt("delete"))
+        assertEquals("again", field.text.toString())
+        assertFalse(LiveTyping.submits("a", "a\nb"))
+        assertFalse(LiveTyping.submits("", "x"))
     }
     fun testSurrogatePairIsOneBackspace() {
         assertEquals(1, LiveTyping.edit("hi😀", "hi")!!.getInt("delete"))

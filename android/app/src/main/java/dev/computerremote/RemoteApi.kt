@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import org.json.JSONObject
 import java.net.URL

@@ -5,6 +5,7 @@ __pycache__/
 build/
 local.properties
 .sofaremote/
+.computerremote/
 *.log
 artifacts/*.xml
 dist/

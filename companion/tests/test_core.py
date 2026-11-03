@@ -59,7 +59,7 @@ class ProtocolTests(unittest.TestCase):
 
     def test_pairing_qr_encodes_network_address_code_and_certificate_pin(self):
         uri = pairing_uri('192.168.1.12', 8765, '314159', 'a1' * 32)
-        self.assertEqual(uri, 'sofaremote://pair?host=192.168.1.12%3A8765&code=314159&fingerprint=' + 'A1' * 32)
+        self.assertEqual(uri, 'computerremote://pair?host=192.168.1.12%3A8765&code=314159&fingerprint=' + 'A1' * 32)
         for host, port, code, pin in [('bad/host', 8765, '314159', 'a1' * 32),
                                      ('192.168.1.12', 0, '314159', 'a1' * 32),
                                      ('192.168.1.12', 8765, 'bad', 'a1' * 32),

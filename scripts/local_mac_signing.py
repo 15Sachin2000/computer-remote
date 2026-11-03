@@ -10,11 +10,13 @@ import os
 from pathlib import Path
 import secrets
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 
-STATE = Path.home() / 'Library/Application Support/SofaRemote/LocalSigning'
+STATE = Path.home() / 'Library/Application Support/ComputerRemote/LocalSigning'
+LEGACY_STATE = Path.home() / 'Library/Application Support/SofaRemote/LocalSigning'
 
 
 def run(*args):
@@ -28,13 +30,20 @@ def run(*args):
 def identity():
     if sys.platform != 'darwin':
         raise RuntimeError('Local Mac signing requires macOS.')
+    if not STATE.exists() and LEGACY_STATE.exists():
+        # Keep the established signing identity; only its folder name changes.
+        STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        shutil.move(str(LEGACY_STATE), str(STATE))
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(STATE, 0o700)
-    keychain = STATE / 'SofaRemote-Signing.keychain-db'
+    keychain = STATE / 'ComputerRemote-Signing.keychain-db'
+    legacy_keychain = STATE / 'SofaRemote-Signing.keychain-db'
     password_file = STATE / 'keychain-password'
     certificate = STATE / 'signer.pem'
     with (STATE / '.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if legacy_keychain.exists() and not keychain.exists():
+            legacy_keychain.rename(keychain)
         if not keychain.exists():
             if certificate.exists() or password_file.exists():
                 raise RuntimeError('Incomplete local identity. Preserve LocalSigning and inspect it before retrying; do not silently replace a signing identity.')
@@ -49,12 +58,12 @@ def identity():
                 # Creating a dedicated keychain can add it to the search list.
                 # Restore the original list; signing specifies this keychain explicitly.
                 run('/usr/bin/security', 'list-keychains', '-d', 'user', '-s', *search_list)
-            with tempfile.TemporaryDirectory(prefix='sofa-signing-') as temporary:
+            with tempfile.TemporaryDirectory(prefix='computer-remote-signing-') as temporary:
                 private_key = Path(temporary) / 'private.pem'
                 archive = Path(temporary) / 'identity.p12'
                 run('openssl', 'req', '-new', '-x509', '-newkey', 'rsa:2048', '-noenc',
                     '-keyout', private_key, '-out', certificate, '-days', '3650',
-                    '-subj', '/CN=Sofa Remote Local Development/',
+                    '-subj', '/CN=Computer Remote Local Development/',
                     '-addext', 'extendedKeyUsage=codeSigning',
                     '-addext', 'keyUsage=critical,digitalSignature',
                     '-addext', 'basicConstraints=critical,CA:FALSE')
@@ -77,7 +86,7 @@ def sign(app):
     if not (app / 'Contents/Info.plist').is_file():
         raise RuntimeError('Expected a Mac .app bundle.')
     keychain, password, fingerprint = identity()
-    requirement = f'designated => identifier "dev.sofaremote.desktop" and certificate leaf = H"{fingerprint}"'
+    requirement = f'designated => identifier "dev.computerremote.desktop" and certificate leaf = H"{fingerprint}"'
     try:
         run('/usr/bin/security', 'unlock-keychain', '-p', password, keychain)
         run('/usr/bin/codesign', '--force', '--sign', fingerprint, '--keychain', keychain,

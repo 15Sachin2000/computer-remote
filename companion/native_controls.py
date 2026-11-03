@@ -1,6 +1,38 @@
-"""Native fine scroll and explicit computer-display brightness, no new grants."""
+"""Native fine scroll, smooth pointer motion and explicit computer-display brightness, no new grants."""
 import math
 import subprocess
+import time
+
+
+class PointerMover:
+    """Integrate phone motion into one tracked position.
+
+    Reading the cursor back after every posted event races the operating system
+    (posted moves land asynchronously) and truncates fractional deltas, which shows
+    up as stutter at slow trackpad speeds. The tracked position is re-read from the
+    OS only after the finger has rested, so physical mouse use still wins.
+    """
+    def __init__(self, read, write, bounds=None, clock=time.monotonic, resync_after=0.25):
+        self.read, self.write, self.bounds, self.clock = read, write, bounds, clock
+        self.resync_after = resync_after
+        self.position = None
+        self.last = 0.0
+
+    def move(self, dx, dy):
+        now = self.clock()
+        if self.position is None or now - self.last > self.resync_after:
+            x, y = self.read()
+            self.position = (float(x), float(y))
+        x, y = self.position[0] + dx, self.position[1] + dy
+        limits = self.bounds() if self.bounds else None
+        if limits:
+            left, top, right, bottom = limits
+            x, y = min(max(x, left), right - 1), min(max(y, top), bottom - 1)
+        self.position, self.last = (x, y), now
+        self.write(x, y)
+
+    def reset(self):
+        self.position = None
 
 
 class PixelScroll:

@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.net.Uri
 
@@ -7,7 +7,8 @@ data class PairingDetails(val address: String, val code: String, val fingerprint
 object PairingQr {
     fun parse(raw: String): PairingDetails {
         val uri = Uri.parse(raw)
-        require(uri.scheme == "sofaremote" && uri.host == "pair" && uri.userInfo == null && uri.port == -1) {
+        // "sofaremote" is the scheme printed by companions older than 0.9.1.
+        require(uri.scheme in setOf("computerremote", "sofaremote") && uri.host == "pair" && uri.userInfo == null && uri.port == -1) {
             "This isn't a Computer Remote pairing code."
         }
         val address = RemoteApi.normalizeAddress(uri.getQueryParameter("host") ?: "")

@@ -1,4 +1,4 @@
-# Sofa Remote 0.6
+# Computer Remote 0.6
 
 ## Input and preview
 

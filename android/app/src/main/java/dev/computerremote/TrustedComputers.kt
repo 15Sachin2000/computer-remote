@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec

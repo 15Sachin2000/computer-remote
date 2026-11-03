@@ -38,10 +38,10 @@ def adb(*parts, binary=False):
 
 
 def tree():
-    result = adb('shell', 'uiautomator', 'dump', '/sdcard/sofa-window.xml')
+    result = adb('shell', 'uiautomator', 'dump', '/sdcard/computer-remote-window.xml')
     if 'dumped to' not in result:
         raise ET.ParseError('UI hierarchy was not refreshed')
-    return ET.fromstring(adb('shell', 'cat', '/sdcard/sofa-window.xml'))
+    return ET.fromstring(adb('shell', 'cat', '/sdcard/computer-remote-window.xml'))
 
 
 def wait_node(predicate, timeout=20):
@@ -92,7 +92,7 @@ def enter(node, text):
 server = None
 desktop = None
 try:
-    cert, key, fingerprint = certificate(ROOT / '.sofaremote')
+    cert, key, fingerprint = certificate(ROOT / '.computerremote')
     if not args.live:
         auth, desktop = Pairing(), Desktop(demo=True)
         help_opened, frame_requests = [], []
@@ -111,8 +111,8 @@ try:
     else:
         assert args.code, '--code is required with --live'
         code = args.code
-    adb('shell', 'pm', 'clear', 'dev.sofaremote')
-    adb('shell', 'am', 'start', '-n', 'dev.sofaremote/.MainActivity')
+    adb('shell', 'pm', 'clear', 'dev.computerremote')
+    adb('shell', 'am', 'start', '-n', 'dev.computerremote/.MainActivity')
     node_text('Enter address and code manually')
     screenshot('pairing')
     click('Enter address and code manually')
@@ -201,7 +201,7 @@ try:
         print('PASS: portrait/landscape kept session and usable side-by-side surfaces',flush=True)
         click('Keyboard')
         field = wait_node(lambda a: a.get('class') == 'android.widget.EditText')
-        enter(field, 'Hello from Sofa Remote')
+        enter(field, 'Hello from Computer Remote')
         time.sleep(0.5)
         assert "'type': 'text_edit'" in desktop.last_command, 'Typing required Send instead of streaming edits'
         before = desktop.events
@@ -261,8 +261,8 @@ try:
         assert not auth.sessions, 'Disconnect did not revoke token'
         print('PASS: disconnect revoked session', flush=True)
         node_text('Remembered computers')
-        adb('shell','am','force-stop','dev.sofaremote')
-        adb('shell','am','start','-n','dev.sofaremote/.MainActivity')
+        adb('shell','am','force-stop','dev.computerremote')
+        adb('shell','am','start','-n','dev.computerremote/.MainActivity')
         node_text('Remembered computers')
         assert not auth.sessions,'Opening app reconnected without tapping Connect'
         auth.open_until=0

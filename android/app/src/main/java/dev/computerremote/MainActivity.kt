@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.app.AlertDialog
 import android.content.ClipData
@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val desiredButtons = mutableSetOf<String>()
     private val trusted by lazy { TrustedComputers(this) }
     private var connectionEpoch=0
-    private val prefs by lazy { getSharedPreferences("sofa", MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences("computer_remote", MODE_PRIVATE) }
     private val sensors by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private val heartbeat = object : Runnable {
         override fun run() {

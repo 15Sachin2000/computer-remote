@@ -19,9 +19,9 @@ Discovery runs outside the pointer lock and snapshot lock. Launch never rescans,
 even after the catalog's refresh interval expires. Slow refresh therefore cannot
 stall the ordered pointer/release sender. A new app list is swapped in atomically.
 
-Brand migration preserves dev.sofaremote package/bundle identities, certificate,
-QR scheme and old settings/TLS directory names. Visible labels and bundle/executable
-names are Computer Remote; keeping the internal names avoids losing approvals or
-existing data. Mac installation: ~/Applications/Computer Remote.app.
+Since 0.9.1 every identifier is Computer Remote: package/bundle dev.computerremote,
+the computerremote:// QR scheme and ComputerRemote state directories. The companion
+copies its certificate and remembered phones from the previous directory on first
+launch. Mac installation: ~/Applications/Computer Remote.app.
 
 Windows uses [Microsoft's installed-app discovery](https://learn.microsoft.com/en-us/powershell/module/startlayout/get-startapps).

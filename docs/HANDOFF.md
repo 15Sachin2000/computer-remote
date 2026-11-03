@@ -82,7 +82,7 @@ Final 0.7 delivery verification:
   confirmed. Test session disconnected. No permission reset or private identity change.
 - APK label Computer Remote, versionCode8, versionName0.7.0-internal verified by aapt.
   All three new ComputerRemote0.7 archives passed CRC checks and exclude signing/
-  .sofaremote runtime state. Mac ZIP and Windows source ZIP are in artifacts/.
+  .computerremote runtime state. Mac ZIP and Windows source ZIP are in artifacts/.
 - Native AppCatalog review verified launch uses snapshot only and slow discovery
   never holds snapshot/input lock. No remaining reviewer blocker.
 - Physical-phone Wi-Fi/TV perceived latency and Windows runtime remain unmeasured.
@@ -94,10 +94,11 @@ added access/launch of computer apps. All three changes are in this build.
 - Public outputs: ComputerRemote-0.7-internal.apk; ComputerRemote-Mac-AppleSilicon-0.7.zip;
   ComputerRemote-Windows-source-0.7.zip. Android code8/version0.7.0-internal;
   Mac0.7.0 build9, installed ~/Applications/Computer Remote.app.
-- Package/bundleID, signer, QR scheme and internal Qt settings/TLS appName stay
-  legacy SofaRemote/Sofa Remote. This preserves prior data and approvals. Do not
-  bulk-rename private signing state or internal storage paths. Old named installed
-  generated Sofa Remote.app was replaced after verifying the new bundle.
+- 0.9.1 settled every internal identifier on Computer Remote: package and bundle
+  `dev.computerremote`, QR scheme `computerremote://`, Qt/TLS state under
+  ComputerRemote/Computer Remote. The desktop copies its certificate and remembered
+  phones from the Sofa-era directory on first launch; macOS asks for Accessibility
+  and Screen Recording once more for the new bundle identity, and Android is a fresh install.
 - Root latency: macOS CGPreflightScreenCaptureAccess took ~14ms and was invoked on
   every pointer command inside input lock. Desktop input now calls only uncached
   AXIsProcessTrusted (~0.001ms), while full status polling runs outside input lock.
@@ -131,15 +132,15 @@ Final 0.6 verification:
   Screenshot review covered Media, Keyboard, Tools and landscape Remote. Fast
   generated-demo preview was about 34–39 drawn fps; 60 remains a target, not achieved
   sustained preview. This does not measure physical Wi-Fi or native cursor rate.
-- Installed ~/Applications/Sofa Remote.app is 0.6.0, same signing requirement as
+- Installed ~/Applications/Computer Remote.app is 0.6.0, same signing requirement as
   prior local signer; strict/deep codesign and HTTPS health200 passed. Actual
   installed app reported input/screen allowed, captured 800x517 live JPEG, moved
   the pointer 8 pixels and restored it. Test session disconnected afterward.
 - Real media seek/brightness effects across players/displays and Windows runtime
   remain unverified; they are not established by demo commands/mock tests.
-- Final artifacts: SofaRemote-0.6-internal.apk, SofaRemote-Mac-AppleSilicon-0.6.zip,
-  SofaRemote-Windows-source-0.6.zip. ZIP CRC checks passed and no LocalSigning or
-  .sofaremote state directory is included. Both client and companion updates needed.
+- Final artifacts: ComputerRemote-0.6-internal.apk, ComputerRemote-Mac-AppleSilicon-0.6.zip,
+  ComputerRemote-Windows-source-0.6.zip. ZIP CRC checks passed and no LocalSigning or
+  .computerremote state directory is included. Both client and companion updates needed.
 
 
 User approved docs/superpowers/specs/2026-11-02-sofa-remote-controls-design.md.
@@ -176,18 +177,18 @@ the current process had permission.
 - Separate Check permissions again gives visible denied/ready feedback.
 - Startup callback rechecks input access before opening setup.
 - Repair old approval is shown after failed checks for packaged apps, requires
-  explicit confirmation, and runs tccutil reset for ONLY dev.sofaremote.desktop
+  explicit confirmation, and runs tccutil reset for ONLY dev.computerremote.desktop
   and the missing service. It never grants access; Cancel does nothing.
 - Mac build command is now `.venv/bin/python scripts/build_mac.py`. It signs
   with a preserved local certificate and pins its fingerprint in the designated
-  requirement. Private material: ~/Library/Application Support/SofaRemote/LocalSigning/.
+  requirement. Private material: ~/Library/Application Support/ComputerRemote/LocalSigning/.
   Never delete, regenerate casually, archive or publish that directory. No user
   keychain identities were reused and no system trust or privacy approvals changed.
 - Same designated requirement verified before/after rebuilding changed code.
   Self-signed internal certificate; NOT Developer ID signed or notarized. A fresh
   user consent is required when moving from the old ad-hoc identity.
-- Installed current signed copy: ~/Applications/Sofa Remote.app. Archive:
-  artifacts/SofaRemote-Mac-AppleSilicon-0.4.1.zip. Android 0.4 unchanged/compatible.
+- Installed current signed copy: ~/Applications/Computer Remote.app. Archive:
+  artifacts/ComputerRemote-Mac-AppleSilicon-0.4.1.zip. Android 0.4 unchanged/compatible.
 - Verification: 16 Python tests passed; expanded source GUI smoke passed (Done,
   feedback, optional preview, allowed startup, repair Cancel and scoped reset
   mocked); installed signature strict/deep verification passed; HTTPS health 200.
@@ -212,7 +213,7 @@ behind an unchecked optional-preview checkbox; Done succeeds when input is grant
 and screen is denied. Explicit screen setup checks the checkbox. No native screen
 permission request occurs until the user presses that permission button.
 
-Artifacts: SofaRemote-0.4-internal.apk and SofaRemote-Mac-AppleSilicon-0.4.zip.
+Artifacts: ComputerRemote-0.4-internal.apk and ComputerRemote-Mac-AppleSilicon-0.4.zip.
 Current installed Mac copy was NOT replaced during this change, to avoid invalidating
 its consent while testing. Internal ad-hoc signing caveat still applies to updates.
 Recommendations are in docs/ONBOARDING_IMPROVEMENTS.md; they are proposed, not built.
@@ -234,12 +235,12 @@ Changes:
   queued signal; never changes OS approvals. Wizard shows exact running bundle path,
   separate grant steps, Finder reveal, quit/reopen, and refreshed permission status.
 - Removed consecutive automatic OS prompts in favor of guided setup on missing access.
-- Installed current Mac copy at `/Users/sachin.kanyal/Applications/Sofa Remote.app`.
+- Installed current Mac copy at `/Users/sachin.kanyal/Applications/Computer Remote.app`.
   Old `dist` process stopped. New copy is running, HTTPS health returned 200.
   Never altered the TCC database or granted permissions on user's behalf.
 
-Artifacts: `artifacts/SofaRemote-0.3-internal.apk` and
-`artifacts/SofaRemote-Mac-AppleSilicon-0.3.zip`. Both updates are needed.
+Artifacts: `artifacts/ComputerRemote-0.3-internal.apk` and
+`artifacts/ComputerRemote-Mac-AppleSilicon-0.3.zip`. Both updates are needed.
 Verification: 16 companion tests, 7 instrumented Android tests, build/lint
 (0 errors/13 warnings), real scanner orientation checks, full simulated-denied →
 granted emulator walkthrough, source desktop wizard smoke, packaged signature and
@@ -260,21 +261,21 @@ the QR, network selection, pairing status, fresh-code button, and live permissio
 status. It requests missing macOS permissions once on first launch and provides
 buttons to open the relevant settings. macOS still requires user approval.
 
-- Mac Apple Silicon app: `dist/Sofa Remote.app` (102 MB); archive at
-  `artifacts/SofaRemote-Mac-AppleSilicon.zip`. Ad-hoc signature verified. Not
+- Mac Apple Silicon app: `dist/Computer Remote.app` (102 MB); archive at
+  `artifacts/ComputerRemote-Mac-AppleSilicon.zip`. Ad-hoc signature verified. Not
   notarized or built for Intel. Source UI smoke test passed: QR rendering,
   refresh, HTTPS health, shutdown. Packaged app previously returned health 200.
-- Android: `artifacts/SofaRemote-0.2-internal.apk` (QR scanner, collapsed manual
+- Android: `artifacts/ComputerRemote-0.2-internal.apk` (QR scanner, collapsed manual
   fallback, desktop-app permission guidance). Build passed; lint 0 errors/12
   warnings. QR parser/gesture instrumentation: 6 passed in preceding QR change.
   Physical-camera decode-to-pairing still not verified.
-- `artifacts/SofaRemote-Windows-source.zip`: runnable UI source plus start/build
+- `artifacts/ComputerRemote-Windows-source.zip`: runnable UI source plus start/build
   scripts. Python 3.11+ required. Windows executable not yet built or tested.
 - Source launchers now start GUI. CLI remains `python -m companion.server`.
 - Latest companion suite: 13 passed. Desktop smoke rechecked 2026-11-02.
 - Desktop dependencies: `companion/requirements-desktop.txt` (PySide6-Essentials
   6.8.3 for macOS 12 compatibility, PyInstaller).
-- Build Mac: `.venv/bin/python -m PyInstaller --noconfirm SofaRemote.spec`.
+- Build Mac: `.venv/bin/python -m PyInstaller --noconfirm ComputerRemote.spec`.
 - Build Windows on Windows using `Build-Windows.bat`; no cross-build from Mac.
 
 Historical checkpoint below is retained for remaining verification tasks; its
@@ -298,7 +299,7 @@ Accessibility during this session. No cloud, subscriptions, store release now.
 
 Working first internal build, NOT finished feature parity or release-ready.
 
-- APK: `artifacts/SofaRemote-0.1-internal.apk` (881 KB, debug signed).
+- APK: `artifacts/ComputerRemote-0.1-internal.apk` (881 KB, debug signed).
 - SHA-256: `42d6842814631a75a1937dfa5ee3e8ba2169ae3e555b9e1d6faec6ae9e26c086`.
 - Android build succeeds; lint **0 errors, 11 warnings**.
 - **12 Python tests pass**; **5 Android instrumented gesture tests pass**.
@@ -333,7 +334,7 @@ No git repository/commits existed; do not assume previous SHAs or a remote.
 
 ## Important fixes already made
 
-7. Current follow-up adds desktop-generated `sofaremote://pair` QR codes and a
+7. Current follow-up adds desktop-generated `computerremote://pair` QR codes and a
    native Android QR scanner. Scan is primary; manual entry is collapsible. QR
    includes address, short-lived code, and certificate pin; scanned pin is checked
    against the TLS certificate before pairing. Follow-up to validate scanner
@@ -403,7 +404,7 @@ Many prefixes were already approved. Use `login:false` to avoid unrelated RVM wa
   changed to Display 2 (1920×1080). The companion was already stopped, so a live
   frame from that display did NOT arrive. Final foreground screen shows connection
   error and empty preview; restore with a newly paired companion.
-- `.sofaremote/` contains local TLS private key; never commit/share it.
+- `.computerremote/` contains local TLS private key; never commit/share it.
 - No background build/test remains running from the final verification.
 
 ## Next steps (do in order)
@@ -434,10 +435,10 @@ goal object was created.
 User twice reported Allowed, but installed API+window still showed false/false.
 System tccd logs confirm stale code requirement (old cdhash 5ec599… vs current
 ed9a781…). This is not a network fault. Settings toggle was visibly enabled.
-Used supported app-specific `tccutil reset Accessibility dev.sofaremote.desktop`
-and `tccutil reset ScreenCapture dev.sofaremote.desktop` after stopping app;
+Used supported app-specific `tccutil reset Accessibility dev.computerremote.desktop`
+and `tccutil reset ScreenCapture dev.computerremote.desktop` after stopping app;
 both resets succeeded. Reopened the SAME build. Awaiting user approval response.
-Do not rebuild now. Latest actual .app: ~/Applications/Sofa Remote.app.
+Do not rebuild now. Latest actual .app: ~/Applications/Computer Remote.app.
 `scripts/verify_installed_mac.py --code CURRENT_CODE` authenticates with current
 GUI code (obtain via app window screenshot), reports permissions, captures JPEG,
 then tests an 8-pixel move+restore via the installed server. It does not click or

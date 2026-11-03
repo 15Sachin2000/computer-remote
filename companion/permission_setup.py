@@ -106,7 +106,7 @@ class PermissionSetup(QDialog):
             QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
         if choice != QMessageBox.Yes:
             return
-        result = subprocess.run(['/usr/bin/tccutil', 'reset', service, 'dev.sofaremote.desktop'], capture_output=True, text=True)
+        result = subprocess.run(['/usr/bin/tccutil', 'reset', service, 'dev.computerremote.desktop'], capture_output=True, text=True)
         self.feedback.setVisible(True)
         if result.returncode:
             self.feedback.setText('macOS could not clear the old approval. Use System Settings to remove the old Computer Remote entry, then add this running copy.')

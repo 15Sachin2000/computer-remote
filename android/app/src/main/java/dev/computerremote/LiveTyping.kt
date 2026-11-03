@@ -1,4 +1,4 @@
-package dev.sofaremote
+package dev.computerremote
 
 import android.text.Editable
 import android.text.InputFilter
@@ -19,6 +19,10 @@ object LiveTyping {
             .put("delete", old.size - prefix - suffix)
             .put("text", String(new, prefix, new.size - prefix - suffix)).put("right", suffix)
     }
+
+    /** The phone keyboard's Enter at the end of the text sends the message on the computer. */
+    fun submits(before: String, after: String): Boolean =
+        after.length == before.length + 1 && after.endsWith("\n") && after.startsWith(before)
 }
 
 class LiveTypingEditor(private val field: EditText, private val send: (JSONObject) -> Unit) {
@@ -32,7 +36,11 @@ class LiveTypingEditor(private val field: EditText, private val send: (JSONObjec
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { }
             override fun afterTextChanged(value: Editable?) {
                 val next = value.toString()
-                if (live && !muted) LiveTyping.edit(previous, next)?.let(send)
+                if (live && !muted) {
+                    LiveTyping.edit(previous, next)?.let(send)
+                    // The message is already on the computer; start the next one from an empty field.
+                    if (LiveTyping.submits(previous, next)) { clear(); return }
+                }
                 previous = next
             }
         })

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
     QLabel, QPushButton, QComboBox, QHBoxLayout, QMessageBox, QScrollArea, QFrame)
 from companion.core import Pairing, pairing_uri
 from companion.desktop import Desktop
-from companion.server import RemoteServer, certificate, make_handler
+from companion.server import RemoteServer, certificate, make_handler, migrate_state
 from companion.trust_store import TrustStore
 from companion.discovery import Publisher
 from companion.permission_setup import PermissionSetup
@@ -85,6 +85,7 @@ class Window(QMainWindow):
             QPushButton:hover {background:#2c4660;} QLabel {padding:2px;}''')
         try:
             state = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
+            migrate_state(state, legacy_state(state))
             cert, key, self.fingerprint = certificate(state)
             self.auth = Pairing(trust=TrustStore(state/'trusted_devices.json')); self.desktop = Desktop()
             self.desktop.permission_help = self.permission_help_requested.emit
@@ -234,12 +235,16 @@ class Window(QMainWindow):
         event.accept()
 
 
+def legacy_state(state):
+    """Where the Sofa Remote-era build kept its certificate and remembered phones."""
+    return Path(str(state).replace('ComputerRemote', 'SofaRemote').replace('Computer Remote', 'Sofa Remote'))
+
+
 def main():
     app = QApplication(sys.argv)
-    # Keep existing settings and TLS certificates in their established directory.
-    app.setApplicationName('Sofa Remote')
+    app.setApplicationName('Computer Remote')
     app.setApplicationDisplayName('Computer Remote')
-    app.setOrganizationName('SofaRemote')
+    app.setOrganizationName('ComputerRemote')
     window = Window(); window.show()
     sys.exit(app.exec())
 

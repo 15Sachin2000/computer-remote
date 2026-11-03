@@ -1,4 +1,4 @@
-# Build on each target OS: .venv/bin/pyinstaller --noconfirm SofaRemote.spec
+# Build on each target OS: .venv/bin/pyinstaller --noconfirm ComputerRemote.spec
 import sys
 from PyInstaller.utils.hooks import collect_submodules
 
@@ -9,9 +9,9 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='Computer Remote', console=False)
 collection = COLLECT(exe, a.binaries, a.datas, name='Computer Remote')
 if sys.platform == 'darwin':
-    app = BUNDLE(collection, name='Computer Remote.app', bundle_identifier='dev.sofaremote.desktop',
+    app = BUNDLE(collection, name='Computer Remote.app', bundle_identifier='dev.computerremote.desktop',
         info_plist={'CFBundleDisplayName': 'Computer Remote', 'CFBundleName': 'Computer Remote',
-            'CFBundleShortVersionString': '0.9.0', 'CFBundleVersion': '13',
+            'CFBundleShortVersionString': '0.9.1', 'CFBundleVersion': '14',
             'NSHighResolutionCapable': True,
             'NSLocalNetworkUsageDescription': 'Connect your phone to control this computer over your local Wi-Fi.',
             'NSScreenCaptureUsageDescription': 'Show your computer screen in Computer Remote on your phone.',
