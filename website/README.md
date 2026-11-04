@@ -1,5 +1,7 @@
 # Computer Remote download and setup portal
 
+Production website: [computer-remote.vercel.app](https://computer-remote.vercel.app/).
+
 Static HTML/CSS hosted on Vercel. The site distributes preview binaries and explains setup. It does not host the desktop service, relay commands or connect directly to private LAN addresses. Phone control remains on the same Wi-Fi through the companion's QR codes.
 
 ## Deploy using your Vercel account
@@ -17,9 +19,9 @@ For GitHub automatic deployments:
 
 1. Open https://vercel.com/new and import the private `15Sachin2000/computer-remote` repository. Grant the Vercel GitHub app access to that repository if it is not listed.
 2. Use **Root Directory: `website`**, **Framework Preset: Other**, no build command, and **Output Directory: `public`**.
-3. Use `main` as the production branch after the website PR is merged. To deploy this branch earlier, select `feat/vercel-download-portal` as the production branch, then change it back after merging.
+3. Use `main` as the production branch. Feature branches and pull requests receive separate preview deployments.
 4. Deploy. Check the production URL while signed out; the user has authorized the website and these binaries to be public.
-5. Download both files from the deployed site and compare their SHA-256 hashes with `/downloads/checksums.txt`.
+5. Verify https://computer-remote.vercel.app/ loads at `/`, then check the published download assets against `/downloads/checksums.txt`. If `/` returns 404 but `/website/public/index.html` loads, correct Root Directory to `website` and create a new production deployment from `main`.
 
 The source repository can stay private. The deployed page, screenshot assets and download files are public.
 

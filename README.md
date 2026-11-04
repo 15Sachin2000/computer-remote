@@ -54,7 +54,7 @@ Browser and native controls share the five-tab organization, but platform capabi
 
 ## Downloads and hosted website
 
-The [download website](https://speedy-cedar-lf2c3kc.tmp.now/) provides setup guidance and links to [public preview releases](https://github.com/15Sachin2000/computer-remote-downloads/releases). The source repository remains private. Public downloads include Android, Apple Silicon Mac, Intel Mac and Windows x64 packages; release notes identify their version and validation scope.
+The [download website](https://computer-remote.vercel.app/) provides setup guidance and links to [public preview releases](https://github.com/15Sachin2000/computer-remote-downloads/releases). The source repository remains private. Public downloads include Android, Apple Silicon Mac, Intel Mac and Windows x64 packages; release notes identify their version and validation scope.
 
 Vercel hosts the static portal in `website/`. Feature branches/PRs get preview deployments; `main` is the configured production branch. The phone browser controller is bundled with and served by the installed desktop companion. Updating the portal alone does not update that controller or installed apps. Publishing new binaries and updating download links/checksums is a separate release step. See [website deployment instructions](website/README.md).
 
