@@ -2,11 +2,11 @@
 
 Control your Mac or Windows computer from your phone while relaxing on the couch. Connect the computer to a TV with HDMI, keep the phone on the same Wi-Fi, and use Computer Remote as a trackpad, keyboard, media remote and optional screen viewer.
 
-**Current version: 0.9.1 — internal development build.** The project includes a native Android app, a browser remote for Android/iPhone/iPad, and a Python desktop companion. It does not require a cloud account or an internet relay.
+**Current source version: 0.9.2 — preview development build.** Published downloads may lag behind the source; check the release notes before installing. The project includes a native Android app, a browser remote for Android/iPhone/iPad, and a Python desktop companion. It does not require a cloud account or an internet relay.
 
 ## What it does
 
-- **Remote:** separate trackpad, tap to click, hold to drag, two-finger scrolling, left/right click and computer Back.
+- **Remote:** separate trackpad, tap to click, hold to drag, two-finger scrolling, pinch zoom through the focused app’s zoom shortcuts, left/right click and computer Back.
 - **Screen preview:** optional live JPEG screen images, display selection, touch/drag control and quality settings. Fast mode targets 60 fps; actual performance depends on the computer and Wi-Fi.
 - **Keyboard:** live typing, manual Send, editing/navigation shortcuts, text clipboard and a New line button that sends Shift+Enter. The focused computer application determines shortcut behavior.
 - **Media:** play/pause, previous/next, volume/mute, fullscreen and player-specific seek shortcuts. YouTube, Netflix and VLC profiles are available; exact ten-second seeking is not universal.
@@ -30,6 +30,8 @@ These are captures from the implemented browser UI, not design mockups. The Medi
 
 The desktop companion runs an HTTPS server on port **8765**. The native app or browser pairs with a short-lived code and sends authenticated commands. The companion translates those commands into operating-system mouse, keyboard and media actions. Preview requests return JPEG frames separately from input commands. Current clients use an ordered WebSocket input stream on the same encrypted port, with HTTP compatibility for older companions. Permission polling runs separately from input.
 
+Mac input sessions declare active user work to avoid App Nap throttling while connected. Current clients use fast HTTP fallback heartbeats without screen-permission probing. Slow command logs and browser ACK timing counters support investigation of intermittent stalls. The reported physical-phone freeze has not yet been reproduced locally; see [0.9.2 changes and retest instructions](docs/input-stalls-and-pinch.md).
+
 See [performance measurements and test scope](docs/performance-improvements.md) for the browser before/after results and reproduction commands.
 
 Native Android verifies the desktop certificate using the SHA-256 fingerprint from pairing. The browser uses its own certificate trust decision; an internal self-signed certificate produces a first-use warning. Pairing codes expire after ten minutes, sessions after twelve hours, and restarting the companion ends sessions. One controlling session is supported at a time.
@@ -40,14 +42,21 @@ Remembered-device secrets are stored encrypted with Android Keystore on Android;
 
 | Platform | Status |
 | --- | --- |
-| macOS Apple Silicon companion | Packaged and exercised on a real Mac; local internal signing |
+| macOS Apple Silicon companion | Packaged; 0.9.2 launch/HTTPS/assets checks pass on a real Mac; local signing, no notarization |
+| macOS Intel companion | Public preview package available; CI startup/HTTPS/assets checks passed for the published build; physical Intel testing outstanding |
 | Android native | Built; emulator tests and physical Android testing completed |
 | Android browser | Physically tested with Chrome; Android 17 needs Chrome Nearby devices/local-network permission |
 | iPhone/iPad browser | Mobile WebKit tests pass; physical iPhone/iPad testing remains outstanding |
 | Native iOS | No native project or IPA exists |
-| Windows companion | Shared source and build script available; Windows build/runtime unverified |
+| Windows x64 companion | Public portable ZIP available; CI startup/HTTPS/assets checks passed for the published build; physical input/preview testing outstanding |
 
 Browser and native controls share the five-tab organization, but platform capabilities differ. Physical phone volume buttons control the computer in the native Android app; browsers generally reserve them for the phone. Use the browser's on-screen Volume buttons. Voice input, air mouse and clipboard integration also depend on platform/browser support.
+
+## Downloads and hosted website
+
+The [download website](https://computer-remote.vercel.app/) provides setup guidance and links to [public preview releases](https://github.com/15Sachin2000/computer-remote-downloads/releases). The source repository remains private. Public downloads include Android, Apple Silicon Mac, Intel Mac and Windows x64 packages; release notes identify their version and validation scope.
+
+Vercel hosts the static portal in `website/`. Feature branches/PRs get preview deployments; `main` is the configured production branch. The phone browser controller is bundled with and served by the installed desktop companion. Updating the portal alone does not update that controller or installed apps. Publishing new binaries and updating download links/checksums is a separate release step. See [website deployment instructions](website/README.md).
 
 ## Run the desktop companion from source
 
@@ -111,11 +120,11 @@ Mac: install PyInstaller in the virtual environment, then run:
 
 This creates `dist/Computer Remote.app` and an archive under `artifacts/`. The build preserves a local signing identity outside the repository to avoid changing macOS permission identity on every update. Preserve that private identity on your own machine. It is **not Apple Developer ID signing or notarization**.
 
-Windows: run `Build-Windows.bat` on Windows. Keep the generated application directory together. Packaging is OS-specific; the Windows executable has not been built or tested on the development Mac.
+Windows: run `Build-Windows.bat` on Windows. Keep the generated application directory together. Packaging is OS-specific. The desktop packaging GitHub Actions workflow builds Windows x64 and Intel Mac packages on their respective runners and checks startup, HTTPS and bundled web assets. Full interaction testing on physical Windows/Intel hardware remains outstanding.
 
 ## Verification
 
-Current checkpoint: **41 Python tests**, **22 Android instrumented tests**, Android build/lint, and Chromium/WebKit smoke tests covering pairing, pointer movement, preview drag, typing, media commands, app launch, explicit remembered reconnect and revocation. Layout checks covered portrait and landscape phone widths. These checks do not establish universal device or player support.
+0.9.2 checkpoint: **67 Python tests**, **32 Android instrumented tests**, Android build/lint, and Chromium/WebKit smoke tests covering pairing, pointer movement, preview drag, typing, media commands, app launch, explicit remembered reconnect and revocation. Layout checks covered portrait and landscape phone widths. These checks do not establish universal device or player support.
 
 ```sh
 .venv/bin/python -m unittest discover -s companion/tests
@@ -139,4 +148,4 @@ Start with [UI audit](docs/UI_PARITY_AUDIT.md), [remembered devices and browser 
 
 ## Privacy and repository contents
 
-This is a private internal project. Generated binaries, virtual environments, runtime TLS keys, device trust files, connection logs, signing keys and local SDK paths are excluded from Git. Each machine creates its own local runtime state. The app uses open-source libraries; no proprietary Remote Mouse source code or assets are included. No public-release license has been selected.
+The source repository is private; the download portal and preview binaries are public. Generated binaries, virtual environments, runtime TLS keys, device trust files, connection logs, signing keys and local SDK paths are excluded from Git. Each machine creates its own local runtime state. The app uses open-source libraries; no proprietary Remote Mouse source code or assets are included. No public-release license has been selected.
