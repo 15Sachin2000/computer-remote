@@ -5,6 +5,8 @@ let generation=0,connecting=false;
 let queue=[],sending=false,pending=null,raf=0,buttons=new Set(),heartbeat=null,apps=[];
 let inputSocket=null,inputReady=false,inputId=0;
 const inputWaiting=new Map();
+// Content-free timing counters for diagnosing intermittent input stalls.
+const inputTiming={acks:0,maxAckMs:0,slowAcks:0};
 let inputWatchdog=0;
 function armInputWatchdog(){
  clearTimeout(inputWatchdog);inputWatchdog=0;
@@ -30,6 +32,12 @@ async function openInput(credential){
    if(inputSocket!==socket)return;
    const message=JSON.parse(event.data);
    if(message.ready){clearTimeout(timeout);inputReady=true;resolve(true);return;}
+   const sent=inputWaiting.get(message.id);
+   if(typeof sent==='number'){
+    const elapsed=performance.now()-sent;
+    inputTiming.acks++;inputTiming.maxAckMs=Math.max(inputTiming.maxAckMs,elapsed);
+    if(elapsed>250)inputTiming.slowAcks++;
+   }
    inputWaiting.delete(message.id);armInputWatchdog();
    if(message.error){status(message.error);if(message.status===403)disconnect();}
    else if(message.result?.message)status(message.result.message);
@@ -44,7 +52,7 @@ function streamCommand(command){
  if(!inputReady||!inputSocket)return false;
  if(inputWaiting.size>=64||inputSocket.bufferedAmount>65536){disconnect();throw Error('Input connection is too slow. Reconnect.');}
  const id=++inputId;
- const wasEmpty=inputWaiting.size===0;inputWaiting.set(id,true);
+ const wasEmpty=inputWaiting.size===0;inputWaiting.set(id,performance.now());
  if(wasEmpty)armInputWatchdog();
  inputSocket.send(JSON.stringify({id,command}));return true;
 }
@@ -131,7 +139,7 @@ async function connect(path,body){
   $('pairing').hidden=true;$('controls').hidden=false;$('navigation').hidden=false;$('disconnect').hidden=false;
   $('display').replaceChildren(...(info.displays||[]).map(d=>{const o=document.createElement('option');o.value=d.id;o.textContent=`${d.name} · ${d.width} × ${d.height}`;return o;}));
   status(`Connected to ${info.name}`);switchTab('remote');
-  clearInterval(heartbeat);heartbeat=setInterval(()=>{if(!document.hidden){send({type:'heartbeat',buttons:[...buttons]});api('/status').then(result=>{if(token===issued)permissions=result.permissions;}).catch(()=>{});}},1000);
+  clearInterval(heartbeat);heartbeat=setInterval(()=>{if(!document.hidden){send({type:'heartbeat',buttons:[...buttons],status:false});api('/status').then(result=>{if(token===issued)permissions=result.permissions;}).catch(()=>{});}},1000);
  }catch(e){if(epoch===generation)status(e.message);closeSession(issued);}
  finally{if(epoch===generation)connectionBusy(false);}
 }
@@ -163,24 +171,57 @@ document.querySelectorAll('[data-media]').forEach(b=>b.onclick=()=>send({type:'m
 document.querySelectorAll('[data-brightness]').forEach(b=>b.onclick=async()=>{try{status((await api('/command',{type:'brightness',direction:b.dataset.brightness})).message);}catch(e){status(e.message);}});
 document.querySelectorAll('[data-power]').forEach(b=>b.onclick=()=>{if(confirm(`${b.dataset.power} the computer? Save any work first.`))send({type:'power',action:b.dataset.power,confirmed:true});});
 // Trackpad: leading sample immediately; following movement coalesced at display frames.
+// Lock each two-finger gesture to scroll or zoom; sequential pointer events
+// must not make a pinch scroll and zoom at the same time.
 const touches=new Map();let start=null,last=null,moved=false,multi=false,drag=false,longTimer=null;
+let twoFinger=null,twoFingerFrame=0;
+function flushTwoFinger(){
+ if(twoFingerFrame)cancelAnimationFrame(twoFingerFrame);
+ twoFingerFrame=0;
+ if(touches.size===2&&twoFinger)moveTwoFinger(centroid());
+}
+function span(){const p=[...touches.values()];return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);}
+function beginTwoFinger(){twoFinger={origin:centroid(),span:Math.max(1,span()),zoomSpan:Math.max(1,span()),mode:null};}
+function moveTwoFinger(point){
+ const distance=Math.max(1,span()),g=twoFinger;
+ if(!g)return;
+ const translation=Math.hypot(point.x-g.origin.x,point.y-g.origin.y),spread=Math.abs(distance-g.span);
+ if(!g.mode){
+  if(spread>=12&&spread>translation*1.5)g.mode='zoom';
+  else if(translation>=8&&translation>spread*.75)g.mode='scroll';
+  else return;
+ }
+ moved=true;
+ if(g.mode==='zoom'){
+  const steps=Math.trunc(Math.log(distance/g.zoomSpan)/Math.log(1.15));
+  // Bound work for a single event; update baseline to discard pathological jumps.
+  for(let i=0;i<Math.min(4,Math.abs(steps));i++)send({type:'key',key:steps>0?'zoom_in':'zoom_out'});
+  if(steps)g.zoomSpan=distance;
+ }else{
+  const dx=(point.x-g.origin.x)*speeds.scroll,dy=(point.y-g.origin.y)*speeds.scroll;
+  if(dx||dy)send({type:'scroll_pixels',dx:Math.max(-2000,Math.min(2000,dx)),dy:Math.max(-2000,Math.min(2000,dy))});
+  g.origin=point;
+ }
+}
 function centroid(){const values=[...touches.values()];return {x:values.reduce((n,p)=>n+p.x,0)/values.length,y:values.reduce((n,p)=>n+p.y,0)/values.length};}
-function cancelPad(){clearTimeout(longTimer);longTimer=null;touches.clear();start=last=null;moved=multi=drag=false;}
+function cancelPad(){if(twoFingerFrame)cancelAnimationFrame(twoFingerFrame);twoFingerFrame=0;clearTimeout(longTimer);longTimer=null;touches.clear();twoFinger=null;start=last=null;moved=multi=drag=false;}
 $('pad').addEventListener('pointerdown',e=>{
  e.preventDefault();$('pad').setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(touches.size===1){start=last=centroid();moved=multi=drag=false;longTimer=setTimeout(()=>{if(touches.size===1&&!moved){drag=true;button('down');try{navigator.vibrate?.(15);}catch{}}},450);}
- else{clearTimeout(longTimer);multi=true;if(drag){button('up');drag=false;}last=centroid();}
+ else{clearTimeout(longTimer);multi=true;if(drag){button('up');drag=false;}last=centroid();if(touches.size===2)beginTwoFinger();else{twoFinger=null;moved=true;}}
 });
 $('pad').addEventListener('pointermove',e=>{
  if(!touches.has(e.pointerId))return;e.preventDefault();touches.set(e.pointerId,{x:e.clientX,y:e.clientY});const point=centroid();
  if(Math.abs(point.x-start.x)+Math.abs(point.y-start.y)>7){moved=true;clearTimeout(longTimer);}
  const dx=point.x-last.x,dy=point.y-last.y;
- if(touches.size>=2){if(dx||dy)moved=true;send({type:'scroll_pixels',dx:Math.max(-2000,Math.min(2000,dx*speeds.scroll)),dy:Math.max(-2000,Math.min(2000,dy*speeds.scroll))});}
+ if(touches.size===2){if(!twoFingerFrame)twoFingerFrame=requestAnimationFrame(flushTwoFinger);}
  else if(!multi)send({type:'move',dx:Math.max(-2000,Math.min(2000,dx*speeds.pointer)),dy:Math.max(-2000,Math.min(2000,dy*speeds.pointer))});
  last=point;
 });
 for(const kind of ['pointerup','pointercancel'])$('pad').addEventListener(kind,e=>{
- if(!touches.has(e.pointerId))return;e.preventDefault();clearTimeout(longTimer);touches.delete(e.pointerId);
+ if(!touches.has(e.pointerId))return;e.preventDefault();
+ if(kind==='pointercancel'){if(drag)button('up');cancelPad();flush();return;}
+ flushTwoFinger();clearTimeout(longTimer);touches.delete(e.pointerId);twoFinger=null;
  if(!touches.size){if(drag)button('up');else if(!moved&&kind==='pointerup')button('click',multi?'right':'left');cancelPad();flush();}
 });
 $('pad').addEventListener('contextmenu',e=>e.preventDefault());

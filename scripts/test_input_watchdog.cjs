@@ -3,7 +3,7 @@ const source=fs.readFileSync('companion/web/app.js','utf8');
 const code=source.slice(source.indexOf('let inputSocket='),source.indexOf("const storageKey="));
 function setup(){
  let now=0,next=0,disconnected=0;const timers=new Map();
- const ctx={document:{hidden:false},token:'test',status:()=>{},disconnect:()=>disconnected++,
+ const ctx={performance:{now:()=>now},document:{hidden:false},token:'test',status:()=>{},disconnect:()=>disconnected++,
   setTimeout:(fn,delay)=>{const id=++next;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id)};
  vm.createContext(ctx);vm.runInContext(code,ctx);
  vm.runInContext('inputSocket={bufferedAmount:0,send:()=>{}};inputReady=true;',ctx);

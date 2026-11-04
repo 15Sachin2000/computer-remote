@@ -120,3 +120,25 @@ class InputStreamTests(unittest.TestCase):
         result=self.read()
         self.assertEqual(result['status'],503)
         self.assertIn('Help → Grant Access',result['error'])
+
+    def test_session_activity_ends_when_socket_closes(self):
+        import time
+        from unittest.mock import MagicMock, patch
+        activity = MagicMock()
+        with patch('companion.input_stream.input_activity', return_value=activity) as factory:
+            factory.assert_not_called()  # Upgrade alone is not an authenticated session.
+            self.send({'token': self.auth.pair('314159', 'test')}); self.read()
+            factory.assert_called_once_with(enabled=False)  # Demo must not change energy policy.
+            activity.__enter__.assert_called_once()
+            self.socket.shutdown(socket.SHUT_RDWR); self.socket.close()
+            end = time.monotonic() + 1
+            while not activity.__exit__.called and time.monotonic() < end:
+                time.sleep(.01)
+            activity.__exit__.assert_called_once()
+
+    def test_revoked_idle_session_closes_without_another_command(self):
+        token = self.auth.pair('314159', 'test')
+        self.send({'token': token}); self.read()
+        self.auth.revoke(token)
+        self.socket.settimeout(3)
+        self.assertIsNone(self.read())

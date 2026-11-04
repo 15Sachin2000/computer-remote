@@ -11,8 +11,8 @@ android {
         applicationId = "dev.computerremote"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.9.1-internal"
+        versionCode = 13
+        versionName = "0.9.2-internal"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
         testInstrumentationRunnerArguments["package"] = "dev.computerremote"
     }

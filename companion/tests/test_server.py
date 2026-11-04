@@ -45,6 +45,15 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request('/command', {'type': 'move', 'dx': 1, 'dy': 1})[0], 403)
         self.assertEqual(self.desktop.events, 0)
 
+    def test_fast_http_heartbeat_never_probes_screen_permissions(self):
+        self.pair()
+        self.desktop.held.add('left')
+        self.desktop.permissions = lambda: (_ for _ in ()).throw(RuntimeError('slow screen probe'))
+        status, body = self.request('/command', {'type': 'heartbeat', 'buttons': [], 'status': False})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {})
+        self.assertEqual(self.desktop.held, set())
+
     def test_permission_state_is_reported_on_connect_and_heartbeat(self):
         self.desktop.permissions = lambda: {'input': False, 'screen': True}
         self.pair()

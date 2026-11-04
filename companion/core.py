@@ -144,6 +144,8 @@ def validate_command(command):
         if command.get('app') not in {'browser', 'files', 'calculator'}:
             raise ValueError('Unsupported application')
     elif kind == 'heartbeat':
+        if 'status' in command and type(command['status']) is not bool:
+            raise ValueError('Invalid heartbeat status option')
         buttons = command.get('buttons', [])
         if not isinstance(buttons, list) or len(buttons) > 3 or any(b not in ('left', 'right', 'middle') for b in buttons):
             raise ValueError('Invalid held buttons')

@@ -31,6 +31,7 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
     private var dragging = false
     private var moved = false
     private var multi = false
+    private var twoFinger: TwoFingerGesture? = null
     private var active = false
     private val handler = Handler(Looper.getMainLooper())
     private val longPress = Runnable {
@@ -41,7 +42,7 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
     }
 
     init {
-        contentDescription = if (preview) "Live screen preview. Touch and drag to control the computer." else "Trackpad. Tap to click, hold to drag, two fingers to scroll."
+        contentDescription = if (preview) "Live screen preview. Touch and drag to control the computer." else "Trackpad. Tap to click, hold to drag, two fingers to scroll, pinch to zoom."
         isFocusable = true
         minimumHeight = dp(if(resources.configuration.screenHeightDp<500)60 else 120).toInt()
     }
@@ -69,7 +70,7 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
             paint.textSize = dp(11)
             canvas.drawText(if (preview) {
                 if (unavailableMessage != null) "Use Fix permissions on Mac above" else "Select a display and enable preview"
-            } else "Tap to click · hold to drag · two fingers to scroll", width / 2f, height / 2f + dp(25), paint)
+            } else "Tap to click · hold to drag · scroll with two fingers · pinch to zoom", width / 2f, height / 2f + dp(25), paint)
         }
     }
 
@@ -85,7 +86,7 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
             MotionEvent.ACTION_DOWN -> {
                 if (preview && (bitmap == null || !target.contains(event.x, event.y))) return false
                 parent?.requestDisallowInterceptTouchEvent(true)
-                active = true; moved = false; multi = false
+                active = true; moved = false; multi = false; twoFinger = null
                 startX = event.x; startY = event.y; lastX = event.x; lastY = event.y
                 if (preview) { absolute(event.x, event.y); button("down"); dragging = true }
                 else handler.postDelayed(longPress, 450)
@@ -95,6 +96,10 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
                 if (dragging) { button("up"); dragging = false }
                 lastX = (event.getX(0) + event.getX(1)) / 2
                 lastY = (event.getY(0) + event.getY(1)) / 2
+                val density = resources.displayMetrics.density
+                twoFinger = if (!preview && event.pointerCount == 2) TwoFingerGesture(
+                    kotlin.math.hypot(event.getX(0)-event.getX(1), event.getY(0)-event.getY(1))/density,
+                    lastX/density, lastY/density) else null
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!active) return true
@@ -102,13 +107,28 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
                 if (multi && event.pointerCount >= 2) {
                     val x = (event.getX(0) + event.getX(1)) / 2
                     val y = (event.getY(0) + event.getY(1)) / 2
-                    val scale = 2.2f * scrollSensitivity / resources.displayMetrics.density
-                    val dx = (x - lastX) * scale; val dy = (y - lastY) * scale
-                    if (dx != 0f || dy != 0f) {
-                        moved = true
-                        send(JSONObject().put("type", "scroll_pixels")
-                            .put("dx", dx.coerceIn(-2000f,2000f).toDouble())
-                            .put("dy", dy.coerceIn(-2000f,2000f).toDouble()))
+                    val density = resources.displayMetrics.density
+                    if (!preview && event.pointerCount == 2) {
+                        val span = kotlin.math.hypot(event.getX(0)-event.getX(1), event.getY(0)-event.getY(1))/density
+                        val commands = twoFinger?.move(span, x/density, y/density).orEmpty()
+                        if (twoFinger?.recognized == true) moved = true
+                        for (command in commands) {
+                            moved = true
+                            if (command.optString("type") == "scroll_pixels") {
+                                for (axis in listOf("dx", "dy")) command.put(axis,
+                                    (command.getDouble(axis)*2.2*scrollSensitivity).coerceIn(-2000.0,2000.0))
+                            }
+                            send(command)
+                        }
+                    } else if (preview) {
+                        val dx = (x-lastX)*2.2f*scrollSensitivity/density
+                        val dy = (y-lastY)*2.2f*scrollSensitivity/density
+                        if (dx != 0f || dy != 0f) {
+                            moved = true
+                            send(JSONObject().put("type", "scroll_pixels")
+                                .put("dx", dx.coerceIn(-2000f,2000f).toDouble())
+                                .put("dy", dy.coerceIn(-2000f,2000f).toDouble()))
+                        }
                     }
                     lastX = x; lastY = y
                 } else if (!multi) {
@@ -119,7 +139,9 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
                     lastX = event.x; lastY = event.y
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> { twoFinger = null }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                twoFinger = null
                 handler.removeCallbacks(longPress)
                 if (dragging) button("up")
                 else if (active && !moved && event.actionMasked == MotionEvent.ACTION_UP) {
@@ -136,6 +158,7 @@ class ControlSurface(context: Context, val preview: Boolean, private val send: (
     }
     override fun performClick(): Boolean { super.performClick(); return true }
     fun cancelGesture() {
+        twoFinger = null
         handler.removeCallbacks(longPress)
         if (dragging) button("up")
         dragging=false;active=false;multi=false
