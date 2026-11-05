@@ -45,8 +45,10 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 staged_fetch() {
-  vercel curl "$1" --deployment "$url" --cwd deployment \
-    --token "$VERCEL_TOKEN" -- --fail --silent --show-error --max-time 60 "${@:2}"
+  # CLI 65.11.0 forwards --cwd and --token to system curl. Use the
+  # inherited VERCEL_TOKEN and a subshell cwd; output paths must be absolute.
+  (cd deployment && vercel curl "$1" --deployment "$url" \
+    -- --fail --silent --show-error --max-time 60 "${@:2}")
 }
 staged_fetch / --output "$tmp/index.html"
 cmp "$output/index.html" "$tmp/index.html"

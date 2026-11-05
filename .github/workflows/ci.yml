@@ -7,6 +7,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  release-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --global vercel@65.11.0
+      - run: python3 scripts/test_release_cli.py
+        env:
+          VERCEL_CLI: vercel
+      - run: python3 scripts/test_publish_preview.py
+      - run: shellcheck scripts/publish_preview.sh
+
   companion:
     # The companion tests patch macOS frameworks (HIServices, Quartz), so they need a Mac runner.
     runs-on: macos-latest
@@ -40,7 +54,7 @@ jobs:
 
   preview-release:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.RELEASE_AUTOMATION_ENABLED == 'true'
-    needs: [companion, android]
+    needs: [companion, android, release-contract]
     uses: ./.github/workflows/preview-release.yml
     with:
       publish: true
