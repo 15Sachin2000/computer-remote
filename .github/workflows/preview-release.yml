@@ -43,23 +43,34 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
-      - name: Install existing APK signing identity
-        if: inputs.publish
-        env:
-          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
-        run: |
-          : "${ANDROID_DEBUG_KEYSTORE:?Set the base64-encoded existing Android debug keystore}"
-          umask 077
-          mkdir -p ~/.android
-          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
       - run: ./gradlew --no-daemon :app:assembleDebug
         working-directory: android
-      - name: Verify and name APK
+      - name: Sign public preview APK
+        if: inputs.publish
+        env:
+          ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          : "${ANDROID_SIGNING_KEYSTORE:?Set the Computer Remote Android keystore}"
+          : "${ANDROID_SIGNING_PASSWORD:?Set the Computer Remote Android keystore password}"
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/computer-remote-android.XXXXXX")
+          trap 'unlink "$keystore"' EXIT
+          printf '%s' "$ANDROID_SIGNING_KEYSTORE" | base64 --decode > "$keystore"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$keystore" --ks-type PKCS12 --ks-key-alias computer-remote \
+            --ks-pass env:ANDROID_SIGNING_PASSWORD --key-pass env:ANDROID_SIGNING_PASSWORD \
+            --out ComputerRemote-Android-preview.apk \
+            android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK signature
         env:
           PUBLISH: ${{ inputs.publish == true }}
           ANDROID_SIGNING_SHA256: ${{ vars.ANDROID_SIGNING_SHA256 }}
         run: |
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk=ComputerRemote-Android-preview.apk
+          if [[ "$PUBLISH" != true ]]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          fi
           signature=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk")
           if [[ "$PUBLISH" == true ]]; then
             actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' <<< "$signature")
@@ -68,7 +79,6 @@ jobs:
               exit 1
             }
           fi
-          cp "$apk" ComputerRemote-Android-preview.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ComputerRemote-Android-preview

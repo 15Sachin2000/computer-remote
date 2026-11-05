@@ -44,7 +44,7 @@ def stage(site: Path, packages: Path, output: Path, revision: str, tag: str):
         'Computer Remote automated preview',
         f'Source revision: {revision}',
         f'Release: https://github.com/{DOWNLOAD_REPO}/releases/tag/{tag}',
-        'Android debug-signed APK, locally signed Mac bundles and unsigned Windows portable ZIP.',
+        'Android preview APK, Mac preview bundles and Windows portable ZIP.',
         'Package checks cover startup and local HTTPS. Physical-device interaction is not verified by CI.',
         '',
         'SHA-256:',

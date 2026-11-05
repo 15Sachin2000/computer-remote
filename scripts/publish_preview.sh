@@ -61,7 +61,7 @@ release() {
 if ! release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
   release create "$RELEASE_TAG" "${files[@]}" --target main --draft --prerelease \
     --title "Computer Remote preview ${GITHUB_SHA:0:12}" \
-    --notes "Source revision: $GITHUB_SHA. See checksums.txt for integrity and validation details."
+    --notes "Source revision: $GITHUB_SHA. See checksums.txt for integrity and validation details. Android users upgrading from the original debug-signed preview must uninstall it once before installing this APK. Uninstalling clears local app data."
 fi
 
 # A retry may reuse the release only if every asset is already identical.
