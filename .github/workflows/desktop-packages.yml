@@ -1,13 +1,16 @@
 name: Desktop preview packages
 on:
-  push:
-    branches: [feat/vercel-download-portal]
-    paths:
-      - '.github/workflows/desktop-packages.yml'
-      - 'scripts/package_smoke.py'
-      - 'ComputerRemote.spec'
-      - 'companion/**'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      sign_mac:
+        type: boolean
+        default: false
+    secrets:
+      MAC_SIGNING_P12:
+        required: false
+      MAC_SIGNING_PASSWORD:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -16,10 +19,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: macos-15
+            architecture: arm64
+            label: Mac-AppleSilicon
+            executable: dist/Computer Remote.app/Contents/MacOS/Computer Remote
           - os: windows-latest
+            architecture: x64
             label: Windows-x64
             executable: dist/Computer Remote/Computer Remote.exe
           - os: macos-15-intel
+            architecture: x64
             label: Mac-Intel
             executable: dist/Computer Remote.app/Contents/MacOS/Computer Remote
     runs-on: ${{ matrix.os }}
@@ -29,22 +38,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          architecture: x64
+          architecture: ${{ matrix.architecture }}
       - run: python -m pip install -r companion/requirements-desktop.txt
       - run: python -m PyInstaller --noconfirm ComputerRemote.spec
+      - name: Sign Mac preview with the existing identity
+        if: runner.os == 'macOS' && inputs.sign_mac
+        env:
+          MAC_SIGNING_P12: ${{ secrets.MAC_SIGNING_P12 }}
+          MAC_SIGNING_PASSWORD: ${{ secrets.MAC_SIGNING_PASSWORD }}
+          MAC_SIGNING_FINGERPRINT: ${{ vars.MAC_SIGNING_FINGERPRINT }}
+        run: bash scripts/ci_sign_mac.sh 'dist/Computer Remote.app'
       - name: Verify packaged application
         run: python scripts/package_smoke.py "${{ matrix.executable }}"
       - name: Package Windows portable app
         if: runner.os == 'Windows'
         shell: pwsh
         run: Compress-Archive -Path 'dist/Computer Remote' -DestinationPath 'artifacts/ComputerRemote-Windows-x64-preview.zip'
-      - name: Package Intel Mac app
+      - name: Package Mac app
         if: runner.os == 'macOS'
-        run: ditto -c -k --sequesterRsrc --keepParent 'dist/Computer Remote.app' 'artifacts/ComputerRemote-Mac-Intel-preview.zip'
+        run: ditto -c -k --sequesterRsrc --keepParent 'dist/Computer Remote.app' 'artifacts/ComputerRemote-${{ matrix.label }}-preview.zip'
       - uses: actions/upload-artifact@v4
         with:
           name: ComputerRemote-${{ matrix.label }}-preview
           path: artifacts/*.zip
+          if-no-files-found: error
+          overwrite: true
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: failure()

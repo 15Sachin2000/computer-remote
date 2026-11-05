@@ -4,42 +4,45 @@ Production website: [computer-remote.vercel.app](https://computer-remote.vercel.
 
 Static HTML/CSS hosted on Vercel. The site distributes preview binaries and explains setup. It does not host the desktop service, relay commands or connect directly to private LAN addresses. Phone control remains on the same Wi-Fi through the companion's QR codes.
 
-## Deploy using your Vercel account
+## Deploy the site
 
-From the repository root:
+Use **Root Directory `website`**, **Framework Preset Other**, an empty build command and **Output Directory `public`**. Git-connected PRs get separate previews. If the homepage returns 404 but `/website/public/index.html` loads, correct the root directory and deploy again.
+
+## Enable automatic preview releases
+
+After both CI checks pass on `main`, the release builds Android, Apple Silicon Mac, Intel Mac and Windows x64 from the same commit. It generates a new release tag, download links and checksums. The APK is a static attachment on the website at a versioned URL. Desktop archives stay on GitHub Releases because together they exceed the Vercel Hobby CLI upload limit.
+
+**Matched preview release** can run manually to build and stage artifacts. PRs that change release tooling run this build-only workflow. Inspect its `preview-portal` artifact to see the generated site. These dry runs use a runner-generated Android debug key and do not apply the Mac release identity.
+
+Publishing is off until configured. Add the following in the private source repository under **Settings → Secrets and variables → Actions**.
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Secret | `DOWNLOADS_RELEASE_TOKEN` | Fine-grained token with Contents write scoped to `15Sachin2000/computer-remote-downloads` |
+| Secret | `VERCEL_TOKEN` | Access token for the Vercel account/team that owns the production project |
+| Variable | `VERCEL_ORG_ID` | Owning account/team ID from the linked project's `.vercel/project.json` |
+| Variable | `VERCEL_PROJECT_ID` | Project ID from that file or Vercel project settings |
+| Secret | `ANDROID_DEBUG_KEYSTORE` | Base64 of the existing debug keystore used for the public APK |
+| Variable | `ANDROID_SIGNING_SHA256` | Signer certificate SHA-256 digest from `apksigner verify --print-certs` on the published APK |
+| Secret | `MAC_SIGNING_P12` | Base64 of the password-protected PKCS#12 export of the existing Computer Remote local signing identity |
+| Secret | `MAC_SIGNING_PASSWORD` | Password used for that PKCS#12 export |
+| Variable | `MAC_SIGNING_FINGERPRINT` | Existing Mac certificate SHA-1 fingerprint, 40 hex characters without separators |
+
+Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing.
+
+Set the Vercel project's **Ignored Build Step** to a custom command so Git deployments skip `main` while previews continue:
 
 ```sh
-npx vercel@latest login
-npx vercel@latest deploy website --prod
+if [ "$VERCEL_GIT_COMMIT_REF" = main ]; then exit 0; else exit 1; fi
 ```
 
-During project setup, use `computer-remote` (or another available name) and your personal Vercel account. The checked-in `website/vercel.json` selects the static `public` output directory. No environment variables, build command, database or API server are required.
+Set the repository variable `RELEASE_AUTOMATION_ENABLED` to `true` and run **Actions → CI → Run workflow → main**. Future pushes to `main` publish after CI passes. The job verifies the staged homepage, checksums, APK bytes and attachment headers, then confirms the desktop assets are reachable before moving the domain. A build or staging failure keeps the previous site live. If promotion fails after release publication, the GitHub release can still be available.
 
-For GitHub automatic deployments:
-
-1. Open https://vercel.com/new and import the private `15Sachin2000/computer-remote` repository. Grant the Vercel GitHub app access to that repository if it is not listed.
-2. Use **Root Directory: `website`**, **Framework Preset: Other**, no build command, and **Output Directory: `public`**.
-3. Use `main` as the production branch. Feature branches and pull requests receive separate preview deployments.
-4. Deploy. Check the production URL while signed out; the user has authorized the website and these binaries to be public.
-5. Verify https://computer-remote.vercel.app/ loads at `/`, then check the published download assets against `/downloads/checksums.txt`. If `/` returns 404 but `/website/public/index.html` loads, correct Root Directory to `website` and create a new production deployment from `main`.
-
-The source repository can stay private. The deployed page, screenshot assets and download files are public.
-
-## If this was deployed temporarily
-
-Vercel CLI can deploy without login with:
-
-```sh
-npx vercel@latest deploy website --temporary --yes
-```
-
-The CLI prints a public URL, a private claim URL, and the expiry time. Open the **claim URL** and sign in to your Vercel account before expiry to retain the project. Do not put that link in this repo or on the website. After claiming, log in to the CLI and link this directory to the claimed project before further deployments; alternatively connect the GitHub repository from its Vercel dashboard settings. Confirm the root is `website` and static output is `public`.
-
-Reference: https://vercel.com/docs/deployments/deploy-without-logging-in
+For the first release, download the APK on a phone and test installing it over the current build. Check the desktop packages on target hardware. CI checks startup and local HTTPS. To pause publishing, clear `RELEASE_AUTOMATION_ENABLED`. The last promoted site stays live. Restore Vercel Git production builds only if you want to serve the checked-in portal and its fallback release links.
 
 ## Downloads
 
-Public installers are GitHub Release assets in the separate public `15Sachin2000/computer-remote-downloads` repository. Website buttons link directly to those assets, so no token or GitHub login is needed. Application source stays private. ZIP/APK files are excluded from this source repository and the Vercel deployment. A small checksums.txt is mirrored on the site. Never put pairing credentials, runtime state, private signing keys or signing certificates in either public downloads or this website.
+Public installers are GitHub Release assets in the separate public `15Sachin2000/computer-remote-downloads` repository. After automated promotion, the live portal links to the desktop assets and serves the APK directly. Git previews and the checked-in fallback portal link to the initial public release. No GitHub login is needed for the assets. Application source stays private. ZIP/APK files are excluded from Git. Automated Vercel deployments include the portal and the APK. A small checksums.txt is mirrored on the site. Never put pairing credentials, runtime state, private signing keys or signing certificates in either public downloads or this website.
 
 - Mac: Apple Silicon and Intel packages, locally signed with the established dedicated identity. No Apple Developer ID/notarization is supplied.
 - Android: debug-signed preview APK from the merged performance fixes.

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   companion:
@@ -18,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/test_web_frame_pacing.cjs && node scripts/test_preview_coordinates.cjs && node scripts/test_input_watchdog.cjs
+      - run: node scripts/test_web_frame_pacing.cjs && node scripts/test_preview_coordinates.cjs && node scripts/test_input_watchdog.cjs && node scripts/test_trackpad_pinch.cjs
       - run: python -m unittest discover -s companion/tests
 
   android:
@@ -35,3 +36,12 @@ jobs:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
       - run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
         working-directory: android
+
+
+  preview-release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.RELEASE_AUTOMATION_ENABLED == 'true'
+    needs: [companion, android]
+    uses: ./.github/workflows/preview-release.yml
+    with:
+      publish: true
+    secrets: inherit

@@ -1,0 +1,139 @@
+name: Matched preview release
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/preview-release.yml'
+      - '.github/workflows/desktop-packages.yml'
+      - 'scripts/stage_preview.py'
+      - 'scripts/publish_preview.sh'
+      - 'scripts/ci_sign_mac.sh'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-release-${{ inputs.publish && 'production' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  desktop:
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      sign_mac: ${{ inputs.publish == true }}
+    secrets:
+      MAC_SIGNING_P12: ${{ inputs.publish && secrets.MAC_SIGNING_P12 || '' }}
+      MAC_SIGNING_PASSWORD: ${{ inputs.publish && secrets.MAC_SIGNING_PASSWORD || '' }}
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Install existing APK signing identity
+        if: inputs.publish
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          : "${ANDROID_DEBUG_KEYSTORE:?Set the base64-encoded existing Android debug keystore}"
+          umask 077
+          mkdir -p ~/.android
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+      - run: ./gradlew --no-daemon :app:assembleDebug
+        working-directory: android
+      - name: Verify and name APK
+        env:
+          PUBLISH: ${{ inputs.publish == true }}
+          ANDROID_SIGNING_SHA256: ${{ vars.ANDROID_SIGNING_SHA256 }}
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          signature=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk")
+          if [[ "$PUBLISH" == true ]]; then
+            actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' <<< "$signature")
+            [[ -n "$actual" && "${actual,,}" == "${ANDROID_SIGNING_SHA256,,}" ]] || {
+              echo 'APK signature does not match ANDROID_SIGNING_SHA256.' >&2
+              exit 1
+            }
+          fi
+          cp "$apk" ComputerRemote-Android-preview.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ComputerRemote-Android-preview
+          path: ComputerRemote-Android-preview.apk
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  stage:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.stage.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ComputerRemote-*-preview
+          path: packages
+          merge-multiple: true
+      - name: Assemble the portal and matching checksums
+        id: stage
+        run: |
+          tag="preview-${GITHUB_SHA:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python scripts/stage_preview.py website packages deployment/.vercel/output "$GITHUB_SHA" "$tag"
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-portal
+          path: deployment/.vercel/output
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ComputerRemote-*-preview
+          path: packages
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-portal
+          path: deployment/.vercel/output
+      - run: npm install --global vercel@65.11.0
+      - name: Publish matched downloads and promote verified portal
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          RELEASE_TOKEN: ${{ secrets.DOWNLOADS_RELEASE_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          RELEASE_TAG: ${{ needs.stage.outputs.tag }}
+        run: bash scripts/publish_preview.sh
