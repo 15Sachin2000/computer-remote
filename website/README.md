@@ -29,7 +29,7 @@ Publishing is off until configured. Add the following in the private source repo
 | Secret | `MAC_SIGNING_PASSWORD` | Password used for that PKCS#12 export |
 | Variable | `MAC_SIGNING_FINGERPRINT` | Existing Mac certificate SHA-1 fingerprint, 40 hex characters without separators |
 
-Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing. Keep a secure backup of the dedicated Android keystore and its password so future releases can install over this APK.
+Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing. To check the Mac signing setup without publishing a release, run **Desktop preview packages** with **Use the configured Mac signing identity without publishing** enabled. Keep a secure backup of the dedicated Android keystore and its password so future releases can install over this APK.
 
 Set the Vercel project's **Ignored Build Step** to a custom command so Git deployments skip `main` while previews continue:
 
