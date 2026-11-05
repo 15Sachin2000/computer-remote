@@ -22,13 +22,14 @@ Publishing is off until configured. Add the following in the private source repo
 | Secret | `VERCEL_TOKEN` | Access token for the Vercel account/team that owns the production project |
 | Variable | `VERCEL_ORG_ID` | Owning account/team ID from the linked project's `.vercel/project.json` |
 | Variable | `VERCEL_PROJECT_ID` | Project ID from that file or Vercel project settings |
-| Secret | `ANDROID_DEBUG_KEYSTORE` | Base64 of the existing debug keystore used for the public APK |
-| Variable | `ANDROID_SIGNING_SHA256` | Signer certificate SHA-256 digest from `apksigner verify --print-certs` on the published APK |
+| Secret | `ANDROID_SIGNING_KEYSTORE` | Base64 of the dedicated Computer Remote Android PKCS#12 keystore with alias `computer-remote` |
+| Secret | `ANDROID_SIGNING_PASSWORD` | Password for that keystore and key |
+| Variable | `ANDROID_SIGNING_SHA256` | SHA-256 fingerprint of the dedicated signing certificate, 64 hex digits without separators |
 | Secret | `MAC_SIGNING_P12` | Base64 of the password-protected PKCS#12 export of the existing Computer Remote local signing identity |
 | Secret | `MAC_SIGNING_PASSWORD` | Password used for that PKCS#12 export |
 | Variable | `MAC_SIGNING_FINGERPRINT` | Existing Mac certificate SHA-1 fingerprint, 40 hex characters without separators |
 
-Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing.
+Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing. Keep a secure backup of the dedicated Android keystore and its password so future releases can install over this APK.
 
 Set the Vercel project's **Ignored Build Step** to a custom command so Git deployments skip `main` while previews continue:
 
@@ -38,14 +39,14 @@ if [ "$VERCEL_GIT_COMMIT_REF" = main ]; then exit 0; else exit 1; fi
 
 Set the repository variable `RELEASE_AUTOMATION_ENABLED` to `true` and run **Actions → CI → Run workflow → main**. Future pushes to `main` publish after CI passes. The job verifies the staged homepage, checksums, APK bytes and attachment headers, then confirms the desktop assets are reachable before moving the domain. A build or staging failure keeps the previous site live. If promotion fails after release publication, the GitHub release can still be available.
 
-For the first release, download the APK on a phone and test installing it over the current build. Check the desktop packages on target hardware. CI checks startup and local HTTPS. To pause publishing, clear `RELEASE_AUTOMATION_ENABLED`. The last promoted site stays live. Restore Vercel Git production builds only if you want to serve the checked-in portal and its fallback release links.
+The first release with the dedicated Android key requires a one-time uninstall of the original debug-signed APK. This clears local app data, including remembered computers. Install the new APK and pair again. For subsequent releases, test installing over the previous dedicated-key build. Check the desktop packages on target hardware. CI checks startup and local HTTPS. To pause publishing, clear `RELEASE_AUTOMATION_ENABLED`. The last promoted site stays live. Restore Vercel Git production builds only if you want to serve the checked-in portal and its fallback release links.
 
 ## Downloads
 
 Public installers are GitHub Release assets in the separate public `15Sachin2000/computer-remote-downloads` repository. After automated promotion, the live portal links to the desktop assets and serves the APK directly. Git previews and the checked-in fallback portal link to the initial public release. No GitHub login is needed for the assets. Application source stays private. ZIP/APK files are excluded from Git. Automated Vercel deployments include the portal and the APK. A small checksums.txt is mirrored on the site. Never put pairing credentials, runtime state, private signing keys or signing certificates in either public downloads or this website.
 
 - Mac: Apple Silicon and Intel packages, locally signed with the established dedicated identity. No Apple Developer ID/notarization is supplied.
-- Android: debug-signed preview APK from the merged performance fixes.
+- Android: preview APK. The original release uses a debug key. Automated public releases use the dedicated Computer Remote key.
 - Windows: portable x64 ZIP, built and checked on Windows. Extract and run the .exe.
 - iOS: local browser controller only; no IPA.
 
