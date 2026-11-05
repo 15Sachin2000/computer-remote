@@ -8,6 +8,7 @@ on:
       - 'scripts/stage_preview.py'
       - 'scripts/publish_preview.sh'
       - 'scripts/ci_sign_mac.sh'
+      - 'scripts/package_smoke.py'
   workflow_dispatch:
   workflow_call:
     inputs:

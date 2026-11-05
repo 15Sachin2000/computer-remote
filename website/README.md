@@ -50,7 +50,7 @@ Public installers are GitHub Release assets in the separate public `15Sachin2000
 - Windows: portable x64 ZIP, built and checked on Windows. Extract and run the .exe.
 - iOS: local browser controller only; no IPA.
 
-Build workflow: `.github/workflows/desktop-packages.yml` uses Windows x64 and Intel macOS runners. It verifies packaged app startup, local TLS health and browser assets without sending desktop input. The Intel app is re-signed locally after download; private signing keys never enter CI.
+Build workflow: `.github/workflows/desktop-packages.yml` uses Windows x64 and Intel macOS runners. It gives packages up to two minutes to start and verifies local TLS health and browser assets without sending desktop input. On a startup timeout, the runner records the last health probe and attempts to capture a Mac process sample in the package logs. The Intel app is re-signed locally after download; private signing keys never enter CI.
 
 Source revision and SHA-256 hashes are listed in `public/downloads/checksums.txt`. These are public test builds, not store releases. The Mac local signing identity is preserved by the existing build script and its private key stays outside the repository.
 
