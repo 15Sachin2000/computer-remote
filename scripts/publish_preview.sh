@@ -26,6 +26,9 @@ assert_current_main
 
 cp "$output/downloads/checksums.txt" packages/
 files=(packages/ComputerRemote-*-preview.zip "packages/$apk" packages/checksums.txt)
+# The linked project uses Root Directory "website". The CLI validates this
+# directory even when it uploads only the prebuilt .vercel/output files.
+mkdir -p deployment/website
 jq -n --arg orgId "$VERCEL_ORG_ID" --arg projectId "$VERCEL_PROJECT_ID" \
   '{orgId:$orgId,projectId:$projectId}' > deployment/.vercel/project.json
 

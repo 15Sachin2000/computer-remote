@@ -6,7 +6,7 @@ Static HTML/CSS hosted on Vercel. The site distributes preview binaries and expl
 
 ## Deploy the site
 
-Use **Root Directory `website`**, **Framework Preset Other**, an empty build command and **Output Directory `public`**. Git-connected PRs get separate previews. If the homepage returns 404 but `/website/public/index.html` loads, correct the root directory and deploy again.
+Use **Root Directory `website`**, **Framework Preset Other**, an empty build command and **Output Directory `public`**. Git-connected PRs get separate previews. The release workflow creates the matching root directory in its temporary staging area for Vercel CLI validation. If the homepage returns 404 but `/website/public/index.html` loads, correct the root directory and deploy again.
 
 ## Enable automatic preview releases
 
