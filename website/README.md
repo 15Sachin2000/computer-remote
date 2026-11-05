@@ -67,3 +67,9 @@ Open http://localhost:4318. The website itself has no JavaScript, external fonts
 Check mobile/desktop layouts with `.venv/bin/python scripts/portal_smoke.py` after starting the local server. The check requires the existing Playwright browser tooling.
 
 Initial Windows/Intel build verification: https://github.com/15Sachin2000/computer-remote/actions/runs/41639395613
+
+### Release verification regression tests
+
+CI runs `python3 scripts/test_release_cli.py` with Vercel CLI 65.11.0 installed, plus `python3 scripts/test_publish_preview.py`. The first uses the actual CLI and a loopback server to check binary downloads, attachment headers and HTTP failures. The second runs the publisher with service doubles through release creation, digest checks and promotion, and verifies that stale commits or failed checks stop publication. Neither test uses cloud secrets or proves cloud deployment success.
+
+The staged fetch helper runs from `deployment/` in a subshell and reads `VERCEL_TOKEN` from the environment. Do not add `--cwd` or `--token` to `vercel curl`: CLI 65.11.0 forwards those options to system curl, causing verification to fail after a successful upload. Production is only updated after staged verification and public release asset checks pass.
