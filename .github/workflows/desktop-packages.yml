@@ -1,6 +1,11 @@
 name: Desktop preview packages
 on:
   workflow_dispatch:
+    inputs:
+      sign_mac:
+        description: Use the configured Mac signing identity without publishing
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       sign_mac:

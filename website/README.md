@@ -29,7 +29,7 @@ Publishing is off until configured. Add the following in the private source repo
 | Secret | `MAC_SIGNING_PASSWORD` | Password used for that PKCS#12 export |
 | Variable | `MAC_SIGNING_FINGERPRINT` | Existing Mac certificate SHA-1 fingerprint, 40 hex characters without separators |
 
-Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing. Keep a secure backup of the dedicated Android keystore and its password so future releases can install over this APK.
+Export only the dedicated Computer Remote identity from the Mac local signing keychain and preserve the original signing files. Set binary secrets with `base64 < /path/to/file | gh secret set SECRET_NAME`. Use the secret form or interactive input for passwords and tokens. The workflow verifies the APK and Mac fingerprints before publishing. To check the Mac signing setup without publishing a release, run **Desktop preview packages** with **Use the configured Mac signing identity without publishing** enabled. Keep a secure backup of the dedicated Android keystore and its password so future releases can install over this APK.
 
 Set the Vercel project's **Ignored Build Step** to a custom command so Git deployments skip `main` while previews continue:
 
@@ -50,7 +50,7 @@ Public installers are GitHub Release assets in the separate public `15Sachin2000
 - Windows: portable x64 ZIP, built and checked on Windows. Extract and run the .exe.
 - iOS: local browser controller only; no IPA.
 
-Build workflow: `.github/workflows/desktop-packages.yml` uses Windows x64 and Intel macOS runners. It verifies packaged app startup, local TLS health and browser assets without sending desktop input. The Intel app is re-signed locally after download; private signing keys never enter CI.
+Build workflow: `.github/workflows/desktop-packages.yml` uses Windows x64 and Intel macOS runners. It gives packages up to two minutes to start and verifies local TLS health and browser assets without sending desktop input. On a startup timeout, the runner records the last health probe and attempts to capture a Mac process sample in the package logs. The Intel app is re-signed locally after download; private signing keys never enter CI.
 
 Source revision and SHA-256 hashes are listed in `public/downloads/checksums.txt`. These are public test builds, not store releases. The Mac local signing identity is preserved by the existing build script and its private key stays outside the repository.
 
