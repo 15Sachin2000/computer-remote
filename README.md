@@ -148,4 +148,4 @@ Start with [UI audit](docs/UI_PARITY_AUDIT.md), [remembered devices and browser 
 
 ## Privacy and repository contents
 
-The source repository is private; the download portal and preview binaries are public. Generated binaries, virtual environments, runtime TLS keys, device trust files, connection logs, signing keys and local SDK paths are excluded from Git. Each machine creates its own local runtime state. The app uses open-source libraries; no proprietary Remote Mouse source code or assets are included. No public-release license has been selected.
+The source repository, download portal, and preview binaries are public. Generated binaries, virtual environments, runtime TLS keys, device trust files, connection logs, signing keys and local SDK paths are excluded from Git. Each machine creates its own local runtime state. The app uses open-source libraries; no proprietary Remote Mouse source code or assets are included. No public-release license has been selected.
